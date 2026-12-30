@@ -85,6 +85,20 @@ class SandboxesAdapterTest {
     }
 
     @Test
+    fun `workspace finish returns an unpublished revision`() {
+        mockWebServer.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"workspaceId":"w","revisionId":"vx","published":false}"""),
+        )
+        val result = sandboxesAdapter.finishWorkspace("original")
+        assertEquals("vx", result.revisionId)
+        assertEquals(false, result.published)
+        assertEquals("/v1/sandboxes/original/finish", mockWebServer.takeRequest().path)
+    }
+
+    @Test
     fun `resume keeps the default body empty and maps an explicit lifetime to seconds`() {
         repeat(2) { mockWebServer.enqueue(MockResponse().setResponseCode(202)) }
         sandboxesAdapter.resumeSandbox("sandbox-1")

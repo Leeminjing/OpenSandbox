@@ -18,6 +18,109 @@
  */
 
 export interface paths {
+    "/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a workspace with its initial file */
+        post: operations["createWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the current head */
+        get: operations["getWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a sealed file at HEAD or a selected revision */
+        get: operations["readWorkspaceFile"];
+        /** Seal an edit and publish only if HEAD still matches baseRevisionId */
+        put: operations["writeWorkspaceFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve HEAD or a retained revision to an immutable reference */
+        get: operations["pinWorkspaceRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/fork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an independent head sharing the selected sealed blocks */
+        post: operations["forkWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sandboxes/{sandboxId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop compute and seal the attachment. A conflict returns the readable result with published false */
+        post: operations["finishWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sandboxes/{sandboxId}/networkpolicy": {
         parameters: {
             query?: never;
@@ -1199,6 +1302,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Workspace: {
+            id: string;
+            headRevisionId: string;
+        };
+        WorkspaceFile: {
+            /** @description Relative path within the workspace */
+            path: string;
+            /** @description Standard base64 encoded file bytes */
+            contentBase64: string;
+        };
+        WorkspaceRevision: {
+            workspaceId: string;
+            revisionId: string;
+            /** @description Whether this revision was published to HEAD at creation. A false result remains readable. */
+            published: boolean;
+        };
+        /** @description Attach an exclusive private clone of this revision at /workspace. Requires a volume-enabled Fast Sandbox template or BatchSandbox image. Use explicit pause and resume. */
+        WorkspaceMount: {
+            workspaceId: string;
+            revisionId: string;
+        };
+        WorkspaceAttachment: {
+            id: string;
+            workspaceId: string;
+            /** @description Base revision of this binding */
+            revisionId: string;
+            /** @description Current attachment state */
+            state: string;
+            /** @description Present after durable pause pairing. Resume restores this checkpoint on a fork. */
+            checkpointId?: string;
+            result?: components["schemas"]["WorkspaceRevision"];
+        };
         /**
          * @description SDK-reported metrics event. Phase 1 covers sandbox creation latency from
          *     the start of create until readiness succeeds or creation fails.
@@ -1271,6 +1406,7 @@ export interface components {
         };
         /** @description Response from creating a new sandbox. Contains essential information without startup source details and updatedAt. */
         CreateSandboxResponse: {
+            workspaceAttachment?: components["schemas"]["WorkspaceAttachment"];
             /** @description Unique sandbox identifier */
             id: string;
             /** @description Current lifecycle status and detailed state information */
@@ -1391,6 +1527,7 @@ export interface components {
         };
         /** @description Runtime execution environment provisioned from a container image or restored from a snapshot */
         Sandbox: {
+            workspaceAttachment?: components["schemas"]["WorkspaceAttachment"];
             /** @description Unique sandbox identifier */
             id: string;
             /**
@@ -1766,6 +1903,7 @@ export interface components {
          *     **Note**: API Key authentication is required via the `OPEN-SANDBOX-API-KEY` header.
          */
         CreateSandboxRequest: {
+            workspace?: components["schemas"]["WorkspaceMount"];
             /**
              * @description Container image specification for the sandbox.
              *     Mutually exclusive with `snapshotId`.
@@ -2829,6 +2967,238 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    createWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceFile"];
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
+                };
+            };
+            /** @description Invalid request, inaccessible resource, incompatible state or storage unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
+                };
+            };
+            /** @description Invalid request, inaccessible resource, incompatible state or storage unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readWorkspaceFile: {
+        parameters: {
+            query: {
+                path: string;
+                revisionId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceFile"];
+                };
+            };
+            /** @description Invalid request, inaccessible resource, incompatible state or storage unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    writeWorkspaceFile: {
+        parameters: {
+            query: {
+                baseRevisionId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceFile"];
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceRevision"];
+                };
+            };
+            /** @description Invalid request, inaccessible resource, incompatible state or storage unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    pinWorkspaceRevision: {
+        parameters: {
+            query?: {
+                revisionId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceRevision"];
+                };
+            };
+            /** @description Invalid request, inaccessible resource, incompatible state or storage unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    forkWorkspace: {
+        parameters: {
+            query: {
+                revisionId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
+                };
+            };
+            /** @description Invalid request, inaccessible resource, incompatible state or storage unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    finishWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sandboxId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceRevision"];
+                };
+            };
+            /** @description Invalid request, inaccessible resource, incompatible state or storage unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getSandboxNetworkPolicy: {
         parameters: {
             query?: never;

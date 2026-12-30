@@ -17,6 +17,8 @@
 package com.alibaba.opensandbox.sandbox.infrastructure.adapters.converter
 
 // API Models
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceAttachment
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceRevision
 import com.alibaba.opensandbox.sandbox.api.models.CreateSandboxRequest
 import com.alibaba.opensandbox.sandbox.api.models.CreateSandboxResponse
 import com.alibaba.opensandbox.sandbox.api.models.Endpoint
@@ -420,7 +422,9 @@ internal object SandboxModelConverter {
                 },
             metadata = metadata,
             extensions = extensions,
-        )
+        ).also { result ->
+            result.workspaceAttachment = workspaceAttachment?.toDomainAttachment()
+        }
     }
 
     /**
@@ -465,7 +469,9 @@ internal object SandboxModelConverter {
             id = this.id,
             platform = this.platform?.toDomainPlatformSpec(),
             extensions = this.extensions,
-        )
+        ).also { result ->
+            result.workspaceAttachment = workspaceAttachment?.toDomainAttachment()
+        }
     }
 
     fun ApiPaginationInfo.toPaginationInfo(): PaginationInfo {
@@ -536,3 +542,9 @@ internal object SandboxModelConverter {
         )
     }
 }
+
+private fun com.alibaba.opensandbox.sandbox.api.models.WorkspaceAttachment.toDomainAttachment() =
+    WorkspaceAttachment(
+        id, workspaceId, revisionId, state, checkpointId,
+        result?.let { WorkspaceRevision(it.workspaceId, it.revisionId, it.published) },
+    )

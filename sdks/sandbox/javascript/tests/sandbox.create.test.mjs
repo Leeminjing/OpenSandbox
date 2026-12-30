@@ -1091,3 +1091,26 @@ test("Sandbox.create accepts idle policy boundaries and wake-only shapes", async
     );
   }
 });
+
+test("Sandbox forwards an immutable workspace reference and returns unpublished results", async () => {
+  const { adapterFactory, recordedRequests } = createAdapterFactory();
+  const { sandboxes } = adapterFactory.createLifecycleStack();
+  sandboxes.finishWorkspace = async (id) => {
+    assert.equal(id, "sandbox-test-id");
+    return { workspaceId: "w", revisionId: "vx", published: false };
+  };
+  const workspace = { workspaceId: "w", revisionId: "v2" };
+  const sandbox = await Sandbox.create({
+    adapterFactory,
+    connectionConfig: { domain: "http://127.0.0.1:8080" },
+    image: "python:3.12",
+    workspace,
+    skipHealthCheck: true,
+  });
+  try {
+    assert.deepEqual(recordedRequests[0].workspace, workspace);
+    assert.deepEqual(await sandbox.finish(), { workspaceId: "w", revisionId: "vx", published: false });
+  } finally {
+    await sandbox.close();
+  }
+});

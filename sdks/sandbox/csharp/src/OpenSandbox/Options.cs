@@ -23,6 +23,8 @@ namespace OpenSandbox;
 /// </summary>
 public class SandboxCreateOptions
 {
+    public WorkspaceMount? Workspace { get; set; }
+
     /// <summary>Omit SDK resource defaults for a snapshot restore.</summary>
     public bool InheritSnapshotResources { get; set; }
 
@@ -168,6 +170,8 @@ public class SandboxCreateOptions
 /// </remarks>
 public class SandboxCreateFromTemplateOptions
 {
+    public WorkspaceMount? Workspace { get; set; }
+
     /// <summary>
     /// Gets or sets the connection configuration.
     /// </summary>

@@ -487,3 +487,7 @@ If this document and the running server disagree, prefer:
 3. **Release notes** — experimental flags and breaking changes.
 
 For API request fields (`networkPolicy`, volumes, etc.), see the OpenAPI specs under [`specs/`](../specs/) and the [Server README](README.md).
+
+## Durable workspaces
+
+Omit the optional [workspace] table to disable workspaces. When enabled, set both socket (absolute path to the local storage Unix socket) and node (the storage node's kubernetes.io/hostname label). See the [deployment requirements](../docs/guides/workspaces.md).

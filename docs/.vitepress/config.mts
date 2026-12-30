@@ -229,6 +229,10 @@ export default withMermaid(defineConfig({
             },
             { text: "OCI Templates", link: "/guides/oci-templates" },
             {
+              text: "Durable Workspaces",
+              link: "/guides/workspaces",
+            },
+            {
               text: "Fast Sandbox Volumes",
               link: "/guides/fast-sandbox-volumes",
             },

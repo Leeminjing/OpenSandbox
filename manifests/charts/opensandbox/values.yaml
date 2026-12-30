@@ -42,6 +42,8 @@ opensandbox-controller:
 
 # Server component values
 opensandbox-server:
+  # -- Set to the workspace storage node hostname to enable durable workspaces.
+  workspaceNode: ""
   # Default values are inherited from the sub-chart.
   # Override specific server settings here if needed.
   server:

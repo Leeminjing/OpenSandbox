@@ -16,6 +16,10 @@
 
 package com.alibaba.opensandbox.sandbox.domain.services
 
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.Workspace
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceFile
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceRevision
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceMount
 import com.alibaba.opensandbox.sandbox.domain.exceptions.InvalidArgumentException
 import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.CreateTemplateRequest
 import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.CredentialProxyConfig
@@ -47,6 +51,30 @@ import java.time.OffsetDateTime
  * and termination operations, completely isolating business logic from API implementation details.
  */
 interface Sandboxes {
+
+    fun withWorkspace(mount: WorkspaceMount): Sandboxes = throw UnsupportedOperationException("Workspace attachments unavailable")
+
+    fun createWorkspace(file: WorkspaceFile): Workspace =
+        throw UnsupportedOperationException("Workspace operations unavailable")
+
+    fun getWorkspace(workspaceId: String): Workspace =
+        throw UnsupportedOperationException("Workspace operations unavailable")
+
+    fun readWorkspaceFile(workspaceId: String, path: String, revisionId: String? = null): WorkspaceFile =
+        throw UnsupportedOperationException("Workspace operations unavailable")
+
+    fun writeWorkspaceFile(workspaceId: String, baseRevisionId: String, file: WorkspaceFile): WorkspaceRevision =
+        throw UnsupportedOperationException("Workspace operations unavailable")
+
+    fun pinWorkspaceRevision(workspaceId: String, revisionId: String? = null): WorkspaceRevision =
+        throw UnsupportedOperationException("Workspace operations unavailable")
+
+    fun forkWorkspace(workspaceId: String, revisionId: String): Workspace =
+        throw UnsupportedOperationException("Workspace operations unavailable")
+
+    fun finishWorkspace(sandboxId: String): WorkspaceRevision =
+        throw UnsupportedOperationException("Workspace operations unavailable")
+
     /**
      * Creates a new sandbox with the specified configuration.
      *

@@ -157,3 +157,20 @@ def test_aclose_closes_fsb_async_channel_and_kubernetes() -> None:
 
     asyncio.run(run())
 
+
+def test_workspace_mount_and_compute_use_the_same_backend():
+    from opensandbox_server.services.workspaces.models import WorkspaceMount
+
+    kubernetes = _RecordingBackend("kubernetes")
+    fsb = _RecordingBackend("fsb")
+    composite = CompositeSandboxService(kubernetes=kubernetes, fsb=fsb)  # type: ignore[arg-type]
+    cpu = _create(template_id="two-vcpu")
+    gpu = _create()
+    gpu.resource_limits = ResourceLimits(root={"gpu": "1"})
+    cpu.workspace = WorkspaceMount(workspace_id="w", revision_id="v0")
+    gpu.workspace = WorkspaceMount(workspace_id="w", revision_id="v2")
+    assert composite.workspace_backend("fsb") is fsb
+    assert composite.workspace_backend("k8s") is kubernetes
+    assert _run(composite, cpu) == "created-by-fsb"
+    assert _run(composite, gpu) == "created-by-kubernetes"
+    assert fsb.requests == [cpu] and kubernetes.requests == [gpu]

@@ -283,3 +283,5 @@ export type {
   VerifyCredentialOptions,
   VerifyErrorCode,
 } from "./resolverAuth.js";
+
+export type { Workspace, WorkspaceMount, WorkspaceRevision, WorkspaceAttachment, WorkspaceFile } from "./models/sandboxes.js";

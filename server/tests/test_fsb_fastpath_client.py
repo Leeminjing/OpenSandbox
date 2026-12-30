@@ -60,6 +60,7 @@ class _FakeFastPathService(pb2_grpc.FastPathServiceServicer):
     def __init__(self):
         self.created: list[pb2.CreateSandboxRequest] = []
         self.last_get: pb2.GetSandboxRequest | None = None
+        self.last_resume: pb2.ResumeSandboxRequest | None = None
         self.last_delete: pb2.DeleteRequest | None = None
         self.updates: list[pb2.UpdateSandboxRequest] = []
         self.last_list: pb2.ListSandboxesRequest | None = None
@@ -91,6 +92,10 @@ class _FakeFastPathService(pb2_grpc.FastPathServiceServicer):
         return pb2.GetSandboxResponse(
             sandbox=_sandbox(request.sandbox.namespaced_name.name), generation=3
         )
+
+    def ResumeSandbox(self, request, context):
+        self.last_resume = request
+        return pb2.ResumeSandboxResponse()
 
     def DeleteSandbox(self, request, context):
         self.last_delete = request
@@ -239,6 +244,13 @@ def test_ca_bundle_change_replaces_channel(client_and_server, tmp_path, fastpath
     bundle.write_bytes(b"invalid PEM")
     with pytest.raises(FastPathUnavailable, match="CA bundle"):
         client.get_sandbox("ns-1", "sbx-1")
+
+
+def test_workspace_resume_transmits_both_fences(client_and_server):
+    client, service = client_and_server
+    client.resume_sandbox("ns-1", "fsb-ws-a", expected_uid="owner", expected_checkpoint_id="K1")
+    assert service.last_resume.sandbox.expected_uid == "owner"
+    assert service.last_resume.expected_checkpoint_id == "K1"
 
 
 def test_lifecycle_requests_use_new_contract_and_fences(client_and_server):

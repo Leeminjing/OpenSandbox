@@ -16,6 +16,13 @@
 
 package com.alibaba.opensandbox.sandbox.infrastructure.adapters.service
 
+import com.alibaba.opensandbox.sandbox.api.WorkspacesApi
+import com.alibaba.opensandbox.sandbox.api.models.WorkspaceFile as ApiWorkspaceFile
+import com.alibaba.opensandbox.sandbox.api.models.WorkspaceMount as ApiWorkspaceMount
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.Workspace
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceFile
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceRevision
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceMount
 import com.alibaba.opensandbox.sandbox.HttpClientProvider
 import com.alibaba.opensandbox.sandbox.api.SandboxesApi
 import com.alibaba.opensandbox.sandbox.api.SnapshotsApi
@@ -97,12 +104,62 @@ import com.alibaba.opensandbox.sandbox.api.models.Sandbox as ApiSandbox
  */
 internal class SandboxesAdapter(
     private val provider: HttpClientProvider,
+    private val mount: WorkspaceMount? = null,
 ) : Sandboxes {
     private val logger = LoggerFactory.getLogger(SandboxesAdapter::class.java)
 
     private val api = SandboxesApi(provider.config.getBaseUrl(), provider.authenticatedClient)
     private val snapshotApi = SnapshotsApi(provider.config.getBaseUrl(), provider.authenticatedClient)
     private val templateApi = TemplatesApi(provider.config.getBaseUrl(), provider.authenticatedClient)
+
+    private val workspaces = WorkspacesApi(provider.config.getBaseUrl(), provider.authenticatedClient)
+
+    override fun withWorkspace(mount: WorkspaceMount): Sandboxes = SandboxesAdapter(provider, mount)
+
+    private fun WorkspaceFile.toApiFile() = ApiWorkspaceFile(path = path, contentBase64 = contentBase64)
+
+    private inline fun <T> workspaceCall(block: () -> T): T =
+        try {
+            block()
+        } catch (e: Exception) {
+            throw e.toSandboxException()
+        }
+
+    override fun createWorkspace(file: WorkspaceFile): Workspace =
+        workspaceCall {
+            workspaces.createWorkspace(file.toApiFile()).let { Workspace(it.id, it.headRevisionId) }
+        }
+
+    override fun getWorkspace(workspaceId: String): Workspace =
+        workspaceCall {
+            workspaces.getWorkspace(workspaceId).let { Workspace(it.id, it.headRevisionId) }
+        }
+
+    override fun readWorkspaceFile(workspaceId: String, path: String, revisionId: String?): WorkspaceFile =
+        workspaceCall {
+            workspaces.readWorkspaceFile(workspaceId, path, revisionId).let { WorkspaceFile(it.path, it.contentBase64) }
+        }
+
+    override fun writeWorkspaceFile(workspaceId: String, baseRevisionId: String, file: WorkspaceFile): WorkspaceRevision =
+        workspaceCall {
+            workspaces.writeWorkspaceFile(workspaceId, baseRevisionId, file.toApiFile()).let { WorkspaceRevision(it.workspaceId, it.revisionId, it.published) }
+        }
+
+    override fun pinWorkspaceRevision(workspaceId: String, revisionId: String?): WorkspaceRevision =
+        workspaceCall {
+            workspaces.pinWorkspaceRevision(workspaceId, revisionId).let { WorkspaceRevision(it.workspaceId, it.revisionId, it.published) }
+        }
+
+    override fun forkWorkspace(workspaceId: String, revisionId: String): Workspace =
+        workspaceCall {
+            workspaces.forkWorkspace(workspaceId, revisionId).let { Workspace(it.id, it.headRevisionId) }
+        }
+
+    override fun finishWorkspace(sandboxId: String): WorkspaceRevision =
+        workspaceCall {
+            workspaces.finishWorkspace(sandboxId).let { WorkspaceRevision(it.workspaceId, it.revisionId, it.published) }
+        }
+
 
     private val endpointCache: com.alibaba.opensandbox.sandbox.infrastructure.cache.EndpointCache? =
         if (!provider.config.endpointCacheDisabled) {
@@ -217,7 +274,7 @@ internal class SandboxesAdapter(
                     snapshotId = snapshotId,
                     resourceRequests = resourceRequests,
                     lifecycle = lifecycle,
-                )
+                ).copy(workspace = mount?.let { ApiWorkspaceMount(workspaceId = it.workspaceId, revisionId = it.revisionId) })
             val isPoolOnly = spec == null && snapshotId.isNullOrBlank() && !extensions["poolRef"].isNullOrBlank()
             val apiResponse =
                 if (isPoolOnly || (snapshotId != null && (entrypoint == null || createRequest.resourceLimits == null))) {
@@ -508,7 +565,7 @@ internal class SandboxesAdapter(
                     idlePolicy = idlePolicy,
                     env = env,
                     secureAccess = secureAccess,
-                )
+                ).copy(workspace = mount?.let { ApiWorkspaceMount(workspaceId = it.workspaceId, revisionId = it.revisionId) })
             val response = api.sandboxesPost(createRequest).toSandboxCreateResponse()
 
             logger.info("Successfully created sandbox {} from template {}", response.id, templateId)

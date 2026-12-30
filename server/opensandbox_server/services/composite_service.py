@@ -53,6 +53,9 @@ class CompositeSandboxService(SandboxService, ExtensionService):
     def _backend(self, sandbox_id: str) -> KubernetesSandboxService | FastSandboxService:
         return self._fsb if sandbox_id.startswith("fsb-") else self._kubernetes
 
+    def workspace_backend(self, backend: str) -> KubernetesSandboxService | FastSandboxService:
+        return self._fsb if backend == "fsb" else self._kubernetes
+
     def set_tenant_provider(self, provider: object) -> None:
         self._kubernetes.set_tenant_provider(provider)
         self._fsb.set_tenant_provider(provider)

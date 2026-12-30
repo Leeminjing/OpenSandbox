@@ -128,6 +128,7 @@ function unavailableCredentialVault(
 }
 
 export interface SandboxCreateOptions {
+  workspace?: import("./models/sandboxes.js").WorkspaceMount;
   /**
    * Connection configuration for calling the OpenSandbox Lifecycle API and the sandbox's execd API.
    */
@@ -285,6 +286,7 @@ export interface SandboxConnectOptions {
 }
 
 export interface SandboxCreateFromTemplateOptions {
+  workspace?: import("./models/sandboxes.js").WorkspaceMount;
   /**
    * Connection configuration for calling the OpenSandbox Lifecycle API and the sandbox's execd API.
    */
@@ -643,6 +645,7 @@ export class Sandbox {
         : undefined,
       credentialProxy: opts.credentialProxy,
       volumes: opts.volumes,
+      ...(opts.workspace && { workspace: opts.workspace }),
       extensions: opts.extensions ?? {},
       lifecycle: opts.lifecycle,
       platform: opts.platform,
@@ -775,6 +778,12 @@ export class Sandbox {
     }
   }
 
+  async finish(): Promise<import("./models/sandboxes.js").WorkspaceRevision> {
+    if (!this.sandboxes.finishWorkspace) throw new Error("Workspace operations unavailable");
+    this.sandboxes.invalidateEndpointCache?.(this.id);
+    return this.sandboxes.finishWorkspace(this.id);
+  }
+
   /**
    * Create a new sandbox from a `Succeeded` fsb template.
    *
@@ -838,6 +847,7 @@ export class Sandbox {
 
     const req: CreateSandboxFromTemplateRequest = {
       templateId: opts.templateId,
+      ...(opts.workspace && { workspace: opts.workspace }),
       timeout: Math.floor(opts.timeoutSeconds),
       ...(opts.env === undefined ? {} : { env: opts.env }),
       metadata: opts.metadata ?? {},

@@ -31,6 +31,30 @@ namespace OpenSandbox;
 /// </remarks>
 public sealed class SandboxManager : IAsyncDisposable
 {
+    private IWorkspaces Workspaces => _sandboxes as IWorkspaces
+        ?? throw new NotSupportedException("Workspace operations unavailable.");
+
+    public Task<Workspace> CreateWorkspaceAsync(WorkspaceFile file, CancellationToken cancellationToken = default) =>
+        Workspaces.CreateWorkspaceAsync(file, cancellationToken);
+
+    public Task<Workspace> GetWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default) =>
+        Workspaces.GetWorkspaceAsync(workspaceId, cancellationToken);
+
+    public Task<WorkspaceFile> ReadWorkspaceFileAsync(string workspaceId, string path, string? revisionId = null, CancellationToken cancellationToken = default) =>
+        Workspaces.ReadWorkspaceFileAsync(workspaceId, path, revisionId, cancellationToken);
+
+    public Task<WorkspaceRevision> WriteWorkspaceFileAsync(string workspaceId, string baseRevisionId, WorkspaceFile file, CancellationToken cancellationToken = default) =>
+        Workspaces.WriteWorkspaceFileAsync(workspaceId, baseRevisionId, file, cancellationToken);
+
+    public Task<WorkspaceRevision> PinWorkspaceRevisionAsync(string workspaceId, string? revisionId = null, CancellationToken cancellationToken = default) =>
+        Workspaces.PinWorkspaceRevisionAsync(workspaceId, revisionId, cancellationToken);
+
+    public Task<Workspace> ForkWorkspaceAsync(string workspaceId, string revisionId, CancellationToken cancellationToken = default) =>
+        Workspaces.ForkWorkspaceAsync(workspaceId, revisionId, cancellationToken);
+
+    public Task<WorkspaceRevision> FinishWorkspaceAsync(string sandboxId, CancellationToken cancellationToken = default) =>
+        Workspaces.FinishWorkspaceAsync(sandboxId, cancellationToken);
+
     private readonly ISandboxes _sandboxes;
     private readonly IDiagnostics? _diagnostics;
 

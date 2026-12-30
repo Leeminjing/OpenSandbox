@@ -123,3 +123,76 @@ def apply_volumes_to_pod_spec(
 
     pod_spec["volumes"] = pod_volumes
     main_container["volumeMounts"] = mounts
+
+
+def prepare_workspace_pvc(client, namespace, node, layer, path):
+    """Prebind a local PV to the exact ext4 mount on its storage node."""
+    claim = layer + "-pvc"
+    common = {"storageClassName": "", "accessModes": ["ReadWriteOnce"], "volumeMode": "Filesystem"}
+    client.get_core_v1_api().create_persistent_volume(
+        {
+            "apiVersion": "v1",
+            "kind": "PersistentVolume",
+            "metadata": {"name": layer},
+            "spec": {
+                **common,
+                "capacity": {"storage": "1Gi"},
+                "local": {"path": path},
+                "persistentVolumeReclaimPolicy": "Retain",
+                "claimRef": {"namespace": namespace, "name": claim},
+                "nodeAffinity": {
+                    "required": {
+                        "nodeSelectorTerms": [
+                            {
+                                "matchExpressions": [
+                                    {
+                                        "key": "kubernetes.io/hostname",
+                                        "operator": "In",
+                                        "values": [node],
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+            },
+        }
+    )
+    client.create_pvc(
+        namespace,
+        {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {"name": claim},
+            "spec": {**common, "volumeName": layer, "resources": {"requests": {"storage": "1Gi"}}},
+        },
+    )
+    return claim
+
+
+def release_workspace_pvc(client, namespace, layer):
+    import time
+    from fastapi import HTTPException
+    from kubernetes.client import ApiException
+
+    # PVC protection retains the claim until every pod has released it.
+    claim = layer + "-pvc"
+    pvc = client.get_pvc(namespace, claim)
+    if pvc is not None:
+        client.delete_pvc(namespace, claim, uid=pvc.metadata.uid)
+        deadline = time.monotonic() + 120
+        while client.get_pvc(namespace, claim) is not None:
+            if time.monotonic() >= deadline:
+                raise HTTPException(
+                    503,
+                    detail={
+                        "code": "WORKSPACE::MOUNT_BUSY",
+                        "message": "Workspace mount still in use.",
+                    },
+                )
+            time.sleep(0.2)
+    try:
+        client.get_core_v1_api().delete_persistent_volume(layer)
+    except ApiException as exc:
+        if exc.status != 404:
+            raise

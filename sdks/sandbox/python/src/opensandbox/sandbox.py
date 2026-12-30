@@ -57,6 +57,7 @@ from opensandbox.models.sandboxes import (
     SnapshotInfo,
     Volume,
 )
+from opensandbox.models.workspaces import WorkspaceMount, WorkspaceRevision
 from opensandbox.services import (
     Commands,
     CredentialVault,
@@ -389,6 +390,11 @@ class Sandbox:
         """Delete by target (domain, wildcard, IP, CIDR, or empty for port-only rules); misses/defaultAction stay unchanged."""
         await self._egress_service.delete_rules(targets)
 
+    async def finish(self) -> WorkspaceRevision:
+        """Stop this attachment and return its readable result, including conflicts."""
+        self._sandbox_service.invalidate_endpoint_cache(self.id)
+        return await self._sandbox_service.finish_workspace(self.id)
+
     async def pause(self) -> None:
         """
         Pause the sandbox while preserving its state.
@@ -549,6 +555,7 @@ class Sandbox:
         health_check_polling_interval: timedelta = timedelta(milliseconds=200),
         skip_health_check: bool = False,
         lifecycle: SandboxLifecycle | None = None,
+        workspace: WorkspaceMount | None = None,
     ) -> "Sandbox":
         """
         Create a new sandbox instance with the specified configuration.
@@ -633,6 +640,7 @@ class Sandbox:
                 credential_proxy=credential_proxy,
                 extensions=extensions,
                 volumes=volumes,
+                **({"workspace": workspace} if workspace is not None else {}),
                 platform=platform,
                 secure_access=secure_access,
                 snapshot_id=snapshot_id,
@@ -659,6 +667,7 @@ class Sandbox:
         health_check: Callable[["Sandbox"], Awaitable[bool]] | None = None,
         health_check_polling_interval: timedelta = timedelta(milliseconds=200),
         skip_health_check: bool = False,
+        workspace: WorkspaceMount | None = None,
     ) -> "Sandbox":
         """
         Create a new sandbox from a ``Succeeded`` fsb template.
@@ -731,6 +740,7 @@ class Sandbox:
                 idle_policy=idle_policy,
                 env=env,
                 volumes=volumes,
+                **({"workspace": workspace} if workspace is not None else {}),
                 secure_access=secure_access,
             ),
             origin=SandboxOrigin.TEMPLATE,

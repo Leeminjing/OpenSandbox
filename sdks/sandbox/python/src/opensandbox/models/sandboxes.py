@@ -26,6 +26,8 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from opensandbox.models.workspaces import WorkspaceAttachment
+
 if TYPE_CHECKING:
     from opensandbox.config import ConnectionConfig
     from opensandbox.config.connection_sync import ConnectionConfigSync
@@ -1035,6 +1037,7 @@ class SandboxInfo(BaseModel):
     Detailed information about a sandbox instance.
     """
 
+    workspace_attachment: WorkspaceAttachment | None = None
     id: str = Field(description="Unique identifier of the sandbox")
     status: SandboxStatus = Field(description="Current status of the sandbox")
     entrypoint: list[str] = Field(
@@ -1074,6 +1077,7 @@ class SandboxCreateResponse(BaseModel):
     Response returned when a sandbox is created.
     """
 
+    workspace_attachment: WorkspaceAttachment | None = None
     id: str = Field(description="Unique identifier of the newly created sandbox")
     platform: PlatformSpec | None = Field(
         default=None, description="Effective platform used for sandbox provisioning."

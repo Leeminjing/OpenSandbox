@@ -25,8 +25,32 @@ namespace OpenSandbox.Adapters;
 /// <summary>
 /// Adapter for the sandbox lifecycle service.
 /// </summary>
-internal sealed class SandboxesAdapter : ISandboxes, IResumeSandboxWithTimeout
+internal sealed class SandboxesAdapter : ISandboxes, IResumeSandboxWithTimeout, IWorkspaces
 {
+    private static string WorkspacePath(string workspaceId) =>
+        "/workspaces/" + Uri.EscapeDataString(workspaceId);
+
+    public Task<Workspace> CreateWorkspaceAsync(WorkspaceFile file, CancellationToken cancellationToken = default) =>
+        _client.PostAsync<Workspace>("/workspaces", file, cancellationToken);
+
+    public Task<Workspace> GetWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default) =>
+        _client.GetAsync<Workspace>(WorkspacePath(workspaceId), cancellationToken: cancellationToken);
+
+    public Task<WorkspaceFile> ReadWorkspaceFileAsync(string workspaceId, string path, string? revisionId = null, CancellationToken cancellationToken = default) =>
+        _client.GetAsync<WorkspaceFile>(WorkspacePath(workspaceId) + "/files", new() { ["path"] = path, ["revisionId"] = revisionId }, cancellationToken);
+
+    public Task<WorkspaceRevision> WriteWorkspaceFileAsync(string workspaceId, string baseRevisionId, WorkspaceFile file, CancellationToken cancellationToken = default) =>
+        _client.PutAsync<WorkspaceRevision>(WorkspacePath(workspaceId) + "/files?baseRevisionId=" + Uri.EscapeDataString(baseRevisionId), file, cancellationToken);
+
+    public Task<WorkspaceRevision> PinWorkspaceRevisionAsync(string workspaceId, string? revisionId = null, CancellationToken cancellationToken = default) =>
+        _client.GetAsync<WorkspaceRevision>(WorkspacePath(workspaceId) + "/pin", new() { ["revisionId"] = revisionId }, cancellationToken);
+
+    public Task<Workspace> ForkWorkspaceAsync(string workspaceId, string revisionId, CancellationToken cancellationToken = default) =>
+        _client.PostAsync<Workspace>(WorkspacePath(workspaceId) + "/fork?revisionId=" + Uri.EscapeDataString(revisionId), cancellationToken: cancellationToken);
+
+    public Task<WorkspaceRevision> FinishWorkspaceAsync(string sandboxId, CancellationToken cancellationToken = default) =>
+        _client.PostAsync<WorkspaceRevision>($"/sandboxes/{Uri.EscapeDataString(sandboxId)}/finish", cancellationToken: cancellationToken);
+
     private readonly HttpClientWrapper _client;
     private readonly EndpointCache? _endpointCache;
 
@@ -467,6 +491,8 @@ internal sealed class SandboxesAdapter : ISandboxes, IResumeSandboxWithTimeout
 
         return new SandboxInfo
         {
+            WorkspaceAttachment = element.TryGetProperty("workspaceAttachment", out var attachment)
+                ? attachment.Deserialize<WorkspaceAttachment>(JsonOptions) : null,
             Id = element.GetProperty("id").GetString() ?? throw new SandboxApiException("Missing id in response"),
             Image = element.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.Object
                 ? new ImageSpec
@@ -520,6 +546,8 @@ internal sealed class SandboxesAdapter : ISandboxes, IResumeSandboxWithTimeout
 
         return new CreateSandboxResponse
         {
+            WorkspaceAttachment = element.TryGetProperty("workspaceAttachment", out var attachment)
+                ? attachment.Deserialize<WorkspaceAttachment>(JsonOptions) : null,
             Id = element.GetProperty("id").GetString() ?? throw new SandboxApiException("Missing id in response"),
             Status = new SandboxStatus
             {

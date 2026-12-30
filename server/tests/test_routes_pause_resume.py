@@ -80,3 +80,18 @@ def test_pause_route_propagates_service_http_error(
         "code": "SANDBOX_NOT_FOUND",
         "message": "Sandbox missing not found",
     }
+
+
+def test_workspace_cannot_fall_back_to_unpaired_pause_or_resume(client, auth_headers, monkeypatch):
+    from opensandbox_server.services.workspaces import service
+    from tests.test_workspace_service import Runtime
+
+    class MissingAttachment:
+        def lookup(self, sandbox):
+            return None
+
+    monkeypatch.setattr(service, "get_service", lambda: MissingAttachment())
+    monkeypatch.setattr(lifecycle, "sandbox_service", Runtime())
+    for operation in ("pause", "resume"):
+        response = client.post(f"/v1/sandboxes/fsb-ws-missing/{operation}", headers=auth_headers)
+        assert response.status_code == 409

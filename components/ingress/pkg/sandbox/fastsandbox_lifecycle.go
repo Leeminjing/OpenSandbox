@@ -159,6 +159,9 @@ func (p *FastSandboxProvider) ResumeSandbox(ctx context.Context, target Endpoint
 	if err := validateLifecycleTarget(target); err != nil {
 		return 0, err
 	}
+	if strings.HasPrefix(target.SandboxID, "fsb-ws-") {
+		return 0, ErrLifecycleUnavailable
+	}
 	request := &fastpathv2.ResumeSandboxRequest{
 		RequestId:            requestID,
 		Sandbox:              namespacedSandboxReference(target),
@@ -257,6 +260,9 @@ func ClassifySandboxInfo(info *fastpathv2.SandboxInfo) SandboxProbe {
 		fastpathv2.RuntimeState_RUNTIME_STATE_PAUSED,
 		fastpathv2.RuntimeState_RUNTIME_STATE_RESUMING:
 		probe.Phase = SandboxPhaseWakeable
+		if strings.HasPrefix(info.GetIdentity().GetName(), "fsb-ws-") {
+			probe.Phase = SandboxPhaseNotReady
+		}
 	case fastpathv2.RuntimeState_RUNTIME_STATE_STOPPING,
 		fastpathv2.RuntimeState_RUNTIME_STATE_STOPPED:
 		probe.Phase = SandboxPhaseTerminal

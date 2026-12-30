@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from ..models.resource_requests import ResourceRequests
     from ..models.sandbox_lifecycle import SandboxLifecycle
     from ..models.volume import Volume
+    from ..models.workspace_mount import WorkspaceMount
 
 
 T = TypeVar("T", bound="CreateSandboxRequest")
@@ -65,6 +66,8 @@ class CreateSandboxRequest:
     **Note**: API Key authentication is required via the `OPEN-SANDBOX-API-KEY` header.
 
         Attributes:
+            workspace (WorkspaceMount | Unset): Attach an exclusive private clone of this revision at /workspace. Requires a
+                volume-enabled Fast Sandbox template or BatchSandbox image. Use explicit pause and resume.
             image (ImageSpec | Unset): Container image specification for sandbox provisioning.
 
                 Supports public registry images and private registry images with authentication.
@@ -261,6 +264,7 @@ class CreateSandboxRequest:
                   parsed values must match or creation fails with HTTP 400.
     """
 
+    workspace: WorkspaceMount | Unset = UNSET
     image: ImageSpec | Unset = UNSET
     snapshot_id: str | Unset = UNSET
     template_id: str | Unset = UNSET
@@ -280,6 +284,10 @@ class CreateSandboxRequest:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        workspace: dict[str, Any] | Unset = UNSET
+        if not isinstance(self.workspace, Unset):
+            workspace = self.workspace.to_dict()
+
         image: dict[str, Any] | Unset = UNSET
         if not isinstance(self.image, Unset):
             image = self.image.to_dict()
@@ -346,6 +354,8 @@ class CreateSandboxRequest:
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update({})
+        if workspace is not UNSET:
+            field_dict["workspace"] = workspace
         if image is not UNSET:
             field_dict["image"] = image
         if snapshot_id is not UNSET:
@@ -394,8 +404,16 @@ class CreateSandboxRequest:
         from ..models.resource_requests import ResourceRequests
         from ..models.sandbox_lifecycle import SandboxLifecycle
         from ..models.volume import Volume
+        from ..models.workspace_mount import WorkspaceMount
 
         d = dict(src_dict)
+        _workspace = d.pop("workspace", UNSET)
+        workspace: WorkspaceMount | Unset
+        if isinstance(_workspace, Unset):
+            workspace = UNSET
+        else:
+            workspace = WorkspaceMount.from_dict(_workspace)
+
         _image = d.pop("image", UNSET)
         image: ImageSpec | Unset
         if isinstance(_image, Unset):
@@ -493,6 +511,7 @@ class CreateSandboxRequest:
             extensions = CreateSandboxRequestExtensions.from_dict(_extensions)
 
         create_sandbox_request = cls(
+            workspace=workspace,
             image=image,
             snapshot_id=snapshot_id,
             template_id=template_id,

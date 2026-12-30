@@ -16,6 +16,8 @@
 
 package com.alibaba.opensandbox.sandbox
 
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceMount
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceRevision
 import com.alibaba.opensandbox.sandbox.config.ConnectionConfig
 import com.alibaba.opensandbox.sandbox.domain.exceptions.InvalidArgumentException
 import com.alibaba.opensandbox.sandbox.domain.exceptions.SandboxApiException
@@ -378,6 +380,7 @@ class Sandbox internal constructor(
          * @throws SandboxException if sandbox creation or initialization fails
          */
         private fun create(
+            workspace: WorkspaceMount?,
             imageSpec: SandboxImageSpec?,
             entrypoint: List<String>?,
             snapshotId: String?,
@@ -416,7 +419,7 @@ class Sandbox internal constructor(
                         skipHealthCheck = skipHealthCheck,
                     ) { sandboxService ->
                         val response =
-                            sandboxService.createSandbox(
+                            (workspace?.let { sandboxService.withWorkspace(it) } ?: sandboxService).createSandbox(
                                 spec = imageSpec,
                                 entrypoint = entrypoint,
                                 env = env,
@@ -485,6 +488,7 @@ class Sandbox internal constructor(
          * @throws SandboxException if sandbox creation or initialization fails
          */
         private fun createFromTemplate(
+            workspace: WorkspaceMount?,
             templateId: String,
             timeout: Duration,
             readyTimeout: Duration,
@@ -513,7 +517,7 @@ class Sandbox internal constructor(
                         origin = SandboxOrigin.TEMPLATE,
                     ) { sandboxService ->
                         val response =
-                            sandboxService.createSandboxFromTemplate(
+                            (workspace?.let { sandboxService.withWorkspace(it) } ?: sandboxService).createSandboxFromTemplate(
                                 templateId = templateId,
                                 timeout = timeout,
                                 metadata = metadata,
@@ -764,6 +768,11 @@ class Sandbox internal constructor(
      */
     fun deleteEgressRules(targets: List<String>) {
         egressService.deleteRules(targets)
+    }
+
+    fun finish(): WorkspaceRevision {
+        sandboxService.invalidateEndpointCache(id)
+        return sandboxService.finishWorkspace(id)
     }
 
     /**
@@ -1036,6 +1045,10 @@ class Sandbox internal constructor(
      * ```
      */
     class Builder internal constructor() {
+        private var workspace: WorkspaceMount? = null
+
+        fun workspace(mount: WorkspaceMount): Builder = apply { workspace = mount }
+
         /**
          * Image config
          */
@@ -1661,6 +1674,7 @@ class Sandbox internal constructor(
                 healthCheckPollingInterval = healthCheckPollingInterval,
                 healthCheck = healthCheck,
                 skipHealthCheck = skipHealthCheck,
+                workspace = workspace,
                 volumes = if (volumes.isEmpty()) null else volumes.toList(),
                 resourceRequests = resourceRequests,
                 lifecycle = lifecycle,
@@ -1845,6 +1859,10 @@ class Sandbox internal constructor(
      * ```
      */
     class TemplateLauncher internal constructor() {
+        private var workspace: WorkspaceMount? = null
+
+        fun workspace(mount: WorkspaceMount): TemplateLauncher = apply { workspace = mount }
+
         /**
          * Template ID to create the sandbox from
          */
@@ -2142,6 +2160,7 @@ class Sandbox internal constructor(
                 )
 
             return createFromTemplate(
+                workspace = workspace,
                 templateId = id,
                 timeout = sandboxTimeout,
                 readyTimeout = readyTimeout,

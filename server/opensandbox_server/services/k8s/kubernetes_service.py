@@ -1342,7 +1342,7 @@ class KubernetesSandboxService(
         self._ensure_idle_policy_support(request)
         self._ensure_execd_auth_env_allowed(request)
 
-        sandbox_id = self.generate_sandbox_id()
+        sandbox_id = request._workspace_sandbox_id or self.generate_sandbox_id()
 
         created_at = datetime.now(timezone.utc)
 
@@ -1646,7 +1646,36 @@ class KubernetesSandboxService(
                     "message": f"Failed to list sandboxes: {str(e)}",
                 },
             ) from e
-    
+
+    def prepare_workspace(self, storage, namespace, node, layer, revision):
+        from .batchsandbox_provider import BatchSandboxProvider
+        from .volume_helper import prepare_workspace_pvc
+
+        if not isinstance(self.workload_provider, BatchSandboxProvider):
+            raise HTTPException(
+                400,
+                detail={
+                    "code": "WORKSPACE::UNSUPPORTED_PROVIDER",
+                    "message": "Workspace requires BatchSandbox.",
+                },
+            )
+        path = storage.call("prepare", revision=revision, layer=layer)
+        return prepare_workspace_pvc(self.k8s_client, namespace, node, layer, path)
+
+    def stop_workspace(self, namespace, sandbox_id, layer):
+        from .volume_helper import release_workspace_pvc
+
+        try:
+            self.delete_sandbox(sandbox_id)
+        except HTTPException as exc:
+            if exc.status_code != 404:
+                raise
+        release_workspace_pvc(self.k8s_client, namespace, layer)
+
+    def discard_workspace(self, storage, namespace, sandbox_id, layer):
+        self.stop_workspace(namespace, sandbox_id, layer)
+        storage.call("discard", layer=layer)
+
     def delete_sandbox(self, sandbox_id: str) -> None:
         ns = self._resolve_namespace()
         if get_current_tenant() is not None:

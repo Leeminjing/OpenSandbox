@@ -97,4 +97,26 @@ def map_reason(info: pb2.SandboxInfo) -> str | None:
     return "Failed"
 
 
-__all__ = ["map_reason", "map_state"]
+def published_workspace_checkpoint(info: pb2.SandboxInfo) -> str | None:
+    """The public Paused state also includes PUBLISHING, which cannot be sealed."""
+    from opensandbox_server.repositories.workspaces.base import conflict
+
+    if info.runtime.state in (
+        pb2.RUNTIME_STATE_PAUSING,
+        pb2.RUNTIME_STATE_PUBLISHING,
+        pb2.RUNTIME_STATE_READY,
+    ) or (
+        info.runtime.state == pb2.RUNTIME_STATE_PAUSED
+        and info.checkpoint.publish_state == pb2.CHECKPOINT_PUBLISH_STATE_PUBLISHING
+    ):
+        return None
+    if (
+        info.runtime.state != pb2.RUNTIME_STATE_PAUSED
+        or info.checkpoint.publish_state != pb2.CHECKPOINT_PUBLISH_STATE_PUBLISHED
+        or not info.checkpoint.checkpoint_id
+    ):
+        raise conflict()
+    return info.checkpoint.checkpoint_id
+
+
+__all__ = ["map_reason", "map_state", "published_workspace_checkpoint"]

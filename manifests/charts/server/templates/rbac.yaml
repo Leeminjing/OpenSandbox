@@ -22,6 +22,9 @@
 {{- if and (hasKey $rbac "clusterScoped") (ne $rbac.clusterScoped nil) }}
 {{- $clusterScoped = $rbac.clusterScoped }}
 {{- end }}
+{{- if and .Values.workspaceNode (not $clusterScoped) }}
+{{- fail "workspaceNode requires cluster-scoped PV permissions" }}
+{{- end }}
 {{- if $clusterScoped }}
 ---
 apiVersion: {{ include "opensandbox-server.rbac.apiVersion" . }}
@@ -35,6 +38,11 @@ rules:
   - apiGroups: [""]
     resources: ["namespaces"]
     verbs: ["get", "list"]
+  {{- if .Values.workspaceNode }}
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["create", "delete"]
+  {{- end }}
   - apiGroups: ["node.k8s.io"]
     resources: ["runtimeclasses"]
     verbs: ["get", "list"]

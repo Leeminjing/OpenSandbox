@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import type { Workspace, WorkspaceFile, WorkspaceRevision } from "../models/sandboxes.js";
 import type { LifecycleClient } from "../openapi/lifecycleClient.js";
 import { throwOnOpenApiFetchError } from "./openapiError.js";
 import type { paths as LifecyclePaths } from "../api/lifecycle.js";
@@ -123,6 +124,69 @@ export class SandboxesAdapter implements Sandboxes {
         maxSize: cacheOpts?.maxSize,
       });
     }
+  }
+
+  async createWorkspace(file: WorkspaceFile): Promise<Workspace> {
+    const { data, error, response } = await this.client.POST("/workspaces", {
+      body: file,
+    });
+    throwOnOpenApiFetchError({ error, response }, "createWorkspace failed");
+    if (!data) throw new Error("Missing createWorkspace response");
+    return data;
+  }
+
+  async getWorkspace(workspaceId: string): Promise<Workspace> {
+    const { data, error, response } = await this.client.GET("/workspaces/{workspaceId}", {
+      params: { path: { workspaceId } },
+    });
+    throwOnOpenApiFetchError({ error, response }, "getWorkspace failed");
+    if (!data) throw new Error("Missing getWorkspace response");
+    return data;
+  }
+
+  async readWorkspaceFile(workspaceId: string, path: string, revisionId?: string): Promise<WorkspaceFile> {
+    const { data, error, response } = await this.client.GET("/workspaces/{workspaceId}/files", {
+      params: { path: { workspaceId }, query: { path, revisionId } },
+    });
+    throwOnOpenApiFetchError({ error, response }, "readWorkspaceFile failed");
+    if (!data) throw new Error("Missing readWorkspaceFile response");
+    return data;
+  }
+
+  async writeWorkspaceFile(workspaceId: string, baseRevisionId: string, file: WorkspaceFile): Promise<WorkspaceRevision> {
+    const { data, error, response } = await this.client.PUT("/workspaces/{workspaceId}/files", {
+      params: { path: { workspaceId }, query: { baseRevisionId } }, body: file,
+    });
+    throwOnOpenApiFetchError({ error, response }, "writeWorkspaceFile failed");
+    if (!data) throw new Error("Missing writeWorkspaceFile response");
+    return data;
+  }
+
+  async pinWorkspaceRevision(workspaceId: string, revisionId?: string): Promise<WorkspaceRevision> {
+    const { data, error, response } = await this.client.GET("/workspaces/{workspaceId}/pin", {
+      params: { path: { workspaceId }, query: { revisionId } },
+    });
+    throwOnOpenApiFetchError({ error, response }, "pinWorkspaceRevision failed");
+    if (!data) throw new Error("Missing pinWorkspaceRevision response");
+    return data;
+  }
+
+  async forkWorkspace(workspaceId: string, revisionId: string): Promise<Workspace> {
+    const { data, error, response } = await this.client.POST("/workspaces/{workspaceId}/fork", {
+      params: { path: { workspaceId }, query: { revisionId } },
+    });
+    throwOnOpenApiFetchError({ error, response }, "forkWorkspace failed");
+    if (!data) throw new Error("Missing forkWorkspace response");
+    return data;
+  }
+
+  async finishWorkspace(sandboxId: string): Promise<WorkspaceRevision> {
+    const { data, error, response } = await this.client.POST("/sandboxes/{sandboxId}/finish", {
+      params: { path: { sandboxId } },
+    });
+    throwOnOpenApiFetchError({ error, response }, "finishWorkspace failed");
+    if (!data) throw new Error("Missing finishWorkspace response");
+    return data;
   }
 
   private parseIsoDate(field: string, v: unknown): Date {
@@ -249,6 +313,7 @@ export class SandboxesAdapter implements Sandboxes {
   ): Promise<CreateSandboxResponse> {
     const body: ApiCreateSandboxRequest = {
       templateId: req.templateId,
+      ...(req.workspace && { workspace: req.workspace }),
       timeout: req.timeout,
       ...(req.env === undefined ? {} : { env: req.env }),
       metadata: req.metadata,

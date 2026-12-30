@@ -47,6 +47,9 @@ from opensandbox.api.lifecycle.models import (
 )
 from opensandbox.api.lifecycle.models.create_sandbox_request import CreateSandboxRequest
 from opensandbox.api.lifecycle.models.image_spec import ImageSpec
+from opensandbox.api.lifecycle.models.workspace_mount import (
+    WorkspaceMount as ApiWorkspaceMount,
+)
 from opensandbox.api.lifecycle.types import Unset
 from opensandbox.exceptions import InvalidArgumentException
 from opensandbox.models.sandboxes import (
@@ -70,6 +73,7 @@ from opensandbox.models.sandboxes import (
     SnapshotStatus,
     Volume,
 )
+from opensandbox.models.workspaces import WorkspaceMount
 
 
 class SandboxModelConverter:
@@ -202,6 +206,7 @@ class SandboxModelConverter:
         credential_proxy: CredentialProxyConfig | None = None,
         resource_requests: dict[str, str] | None = None,
         lifecycle: SandboxLifecycle | None = None,
+        workspace: WorkspaceMount | None = None,
     ) -> CreateSandboxRequest:
         """Convert domain parameters to API CreateSandboxRequest."""
         from opensandbox.api.lifecycle.models.create_sandbox_request import (
@@ -318,6 +323,11 @@ class SandboxModelConverter:
             credential_proxy=api_credential_proxy,
             extensions=api_extensions,
             volumes=api_volumes,
+            workspace=ApiWorkspaceMount(
+                workspace_id=workspace.workspace_id, revision_id=workspace.revision_id
+            )
+            if workspace is not None
+            else UNSET,
             secure_access=secure_access,
         )
         if timeout is None:
@@ -388,6 +398,7 @@ class SandboxModelConverter:
         env: dict[str, str] | None = None,
         volumes: list[Volume] | None = None,
         secure_access: bool = False,
+        workspace: WorkspaceMount | None = None,
     ) -> CreateSandboxRequest:
         """Convert template-mode parameters; the server validates runtime-init capability."""
         from opensandbox.api.lifecycle.models.create_sandbox_request_env import (
@@ -438,6 +449,11 @@ class SandboxModelConverter:
                 else UNSET
             ),
             volumes=api_volumes,
+            workspace=ApiWorkspaceMount(
+                workspace_id=workspace.workspace_id, revision_id=workspace.revision_id
+            )
+            if workspace is not None
+            else UNSET,
             lifecycle=api_lifecycle,
             secure_access=secure_access,
         )
@@ -580,7 +596,9 @@ class SandboxModelConverter:
                 }
             )
 
+        attachment = getattr(api_response, "workspace_attachment", None)
         return SandboxCreateResponse(
+            workspace_attachment=attachment.to_dict() if attachment else None,
             id=str(api_response.id),
             platform=platform,
             extensions=SandboxModelConverter._additional_properties_to_dict(
@@ -653,7 +671,9 @@ class SandboxModelConverter:
                 ),
             )
 
+        attachment = getattr(api_sandbox, "workspace_attachment", None)
         return SandboxInfo(
+            workspace_attachment=attachment.to_dict() if attachment else None,
             id=api_sandbox.id,
             status=SandboxModelConverter._convert_sandbox_status(api_sandbox.status),
             image=domain_image_spec,

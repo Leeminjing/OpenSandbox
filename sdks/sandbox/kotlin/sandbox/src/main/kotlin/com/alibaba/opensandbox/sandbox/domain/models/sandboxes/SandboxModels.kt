@@ -839,6 +839,9 @@ class SandboxInfo(
     val extensions: Map<String, String>? = null,
     val allocation: SandboxAllocation? = null,
 ) {
+    var workspaceAttachment: WorkspaceAttachment? = null
+        internal set
+
     constructor(
         id: String,
         status: SandboxStatus,
@@ -904,7 +907,10 @@ class SandboxCreateResponse(
     val id: String,
     val platform: PlatformSpec? = null,
     val extensions: Map<String, String>? = null,
-)
+) {
+    var workspaceAttachment: WorkspaceAttachment? = null
+        internal set
+}
 
 /**
  * Lifecycle state of a snapshot.
@@ -1183,3 +1189,20 @@ class SandboxMetrics private constructor(
             )
     }
 }
+
+data class Workspace(val id: String, val headRevisionId: String)
+
+data class WorkspaceMount(val workspaceId: String, val revisionId: String)
+
+data class WorkspaceFile(val path: String, val contentBase64: String)
+
+data class WorkspaceRevision(val workspaceId: String, val revisionId: String, val published: Boolean)
+
+data class WorkspaceAttachment(
+    val id: String,
+    val workspaceId: String,
+    val revisionId: String,
+    val state: String,
+    val checkpointId: String?,
+    val result: WorkspaceRevision?,
+)

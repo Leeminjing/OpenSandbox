@@ -55,6 +55,7 @@ from opensandbox.models.sandboxes import (
     SnapshotInfo,
     Volume,
 )
+from opensandbox.models.workspaces import WorkspaceMount, WorkspaceRevision
 from opensandbox.sync.adapters.factory import AdapterFactorySync
 from opensandbox.sync.services import (
     CommandsSync,
@@ -377,6 +378,11 @@ class SandboxSync:
         """Delete by target (domain, wildcard, IP, CIDR, or empty for port-only rules); misses/defaultAction stay unchanged."""
         self._egress_service.delete_rules(targets)
 
+    def finish(self) -> WorkspaceRevision:
+        """Stop this attachment and return its readable result, including conflicts."""
+        self._sandbox_service.invalidate_endpoint_cache(self.id)
+        return self._sandbox_service.finish_workspace(self.id)
+
     def pause(self) -> None:
         """
         Pause the sandbox while preserving its state.
@@ -529,6 +535,7 @@ class SandboxSync:
         health_check_polling_interval: timedelta = timedelta(milliseconds=200),
         skip_health_check: bool = False,
         lifecycle: SandboxLifecycle | None = None,
+        workspace: WorkspaceMount | None = None,
     ) -> "SandboxSync":
         """
         Create a new sandbox instance with the specified configuration (blocking).
@@ -613,6 +620,7 @@ class SandboxSync:
                 credential_proxy=credential_proxy,
                 extensions=extensions,
                 volumes=volumes,
+                **({"workspace": workspace} if workspace is not None else {}),
                 platform=platform,
                 secure_access=secure_access,
                 snapshot_id=snapshot_id,
@@ -639,6 +647,7 @@ class SandboxSync:
         health_check: Callable[["SandboxSync"], bool] | None = None,
         health_check_polling_interval: timedelta = timedelta(milliseconds=200),
         skip_health_check: bool = False,
+        workspace: WorkspaceMount | None = None,
     ) -> "SandboxSync":
         """
         Create a new sandbox from a ``Succeeded`` fsb template (blocking).
@@ -713,6 +722,7 @@ class SandboxSync:
                 idle_policy=idle_policy,
                 env=env,
                 volumes=volumes,
+                **({"workspace": workspace} if workspace is not None else {}),
                 secure_access=secure_access,
             ),
             origin=SandboxOrigin.TEMPLATE,

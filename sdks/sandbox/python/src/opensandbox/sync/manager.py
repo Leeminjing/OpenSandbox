@@ -40,6 +40,7 @@ from opensandbox.models.templates import (
     TemplateFilter,
     TemplateInfo,
 )
+from opensandbox.models.workspaces import Workspace, WorkspaceRevision
 from opensandbox.sync.adapters.factory import AdapterFactorySync
 from opensandbox.sync.services.diagnostics import DiagnosticsSync
 from opensandbox.sync.services.sandbox import SandboxesSync
@@ -238,6 +239,37 @@ class SandboxManagerSync:
         return self._sandbox_service.renew_sandbox_expiration(
             sandbox_id, new_expiration
         )
+
+    def create_workspace(self, path: str, content: bytes) -> Workspace:
+        return self._sandbox_service.create_workspace(path, content)
+
+    def get_workspace(self, workspace_id: str) -> Workspace:
+        return self._sandbox_service.get_workspace(workspace_id)
+
+    def read_workspace_file(
+        self, workspace_id: str, path: str, revision_id: str | None = None
+    ) -> bytes:
+        return self._sandbox_service.read_workspace_file(
+            workspace_id, path, revision_id
+        )
+
+    def write_workspace_file(
+        self, workspace_id: str, base_revision_id: str, path: str, content: bytes
+    ) -> WorkspaceRevision:
+        return self._sandbox_service.write_workspace_file(
+            workspace_id, base_revision_id, path, content
+        )
+
+    def pin_workspace_revision(
+        self, workspace_id: str, revision_id: str | None = None
+    ) -> WorkspaceRevision:
+        return self._sandbox_service.pin_workspace_revision(workspace_id, revision_id)
+
+    def fork_workspace(self, workspace_id: str, revision_id: str) -> Workspace:
+        return self._sandbox_service.fork_workspace(workspace_id, revision_id)
+
+    def finish_workspace(self, sandbox_id: str) -> WorkspaceRevision:
+        return self._sandbox_service.finish_workspace(sandbox_id)
 
     def pause_sandbox(self, sandbox_id: str) -> None:
         """

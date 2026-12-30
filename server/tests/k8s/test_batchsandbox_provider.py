@@ -4105,3 +4105,21 @@ spec:
         assert SANDBOX_SECURE_ACCESS_ANNOTATION_KEY not in pod_annotations
         assert SANDBOX_SECURE_ACCESS_TOKEN_METADATA_KEY not in pod_annotations
         assert pod_annotations["custom.example.com/keep"] == "yes"
+
+
+def test_workspace_pvc_binds_private_mount_to_storage_node():
+    from unittest.mock import Mock
+    from opensandbox_server.services.k8s.volume_helper import prepare_workspace_pvc
+
+    client = Mock()
+    claim = prepare_workspace_pvc(client, "tenant", "gpu-node", "osb-ws-private", "/mount/private")
+    pv = client.get_core_v1_api().create_persistent_volume.call_args.args[0]["spec"]
+    pvc = client.create_pvc.call_args.args[1]["spec"]
+    assert claim != "osb-ws-private"
+    assert pv["claimRef"] == {"namespace": "tenant", "name": claim}
+    assert pv["local"]["path"] == "/mount/private"
+    assert pv["nodeAffinity"]["required"]["nodeSelectorTerms"][0]["matchExpressions"][0][
+        "values"
+    ] == ["gpu-node"]
+    assert pvc["volumeName"] == "osb-ws-private"
+    assert pvc["storageClassName"] == ""

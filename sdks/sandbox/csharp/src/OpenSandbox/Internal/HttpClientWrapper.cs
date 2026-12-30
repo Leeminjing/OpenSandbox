@@ -170,6 +170,17 @@ internal sealed class HttpClientWrapper
         await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<T> PutAsync<T>(
+        string path,
+        object? body = null,
+        CancellationToken cancellationToken = default)
+    {
+        var url = BuildUrl(path);
+        _logger.LogDebug("HTTP PUT {Url}", url);
+        using var response = await SendWithWakeRetryAsync(() => BuildJsonRequest(HttpMethod.Put, url, body), cancellationToken).ConfigureAwait(false);
+        return await HandleResponseAsync<T>(response, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<T> PatchAsync<T>(
         string path,
         object? body = null,

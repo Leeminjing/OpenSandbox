@@ -484,6 +484,7 @@ export interface AllocationSummary extends Record<string, unknown> {
 }
 
 export interface SandboxInfo extends Record<string, unknown> {
+  workspaceAttachment?: WorkspaceAttachment;
   id: SandboxId;
   image?: ImageSpec;
   snapshotId?: string;
@@ -609,6 +610,7 @@ export interface SandboxLifecycle extends Record<string, unknown> {
 }
 
 export interface CreateSandboxRequest extends Record<string, unknown> {
+  workspace?: WorkspaceMount;
   image?: ImageSpec;
   snapshotId?: string;
   entrypoint?: string[];
@@ -642,6 +644,7 @@ export interface CreateSandboxRequest extends Record<string, unknown> {
 }
 
 export interface CreateSandboxFromTemplateRequest extends Record<string, unknown> {
+  workspace?: WorkspaceMount;
   /**
    * Succeeded fsb template to create the sandbox from.
    *
@@ -680,6 +683,7 @@ export interface CreateSandboxFromTemplateRequest extends Record<string, unknown
 }
 
 export interface CreateSandboxResponse extends Record<string, unknown> {
+  workspaceAttachment?: WorkspaceAttachment;
   id: SandboxId;
   status: SandboxStatus;
   platform?: PlatformSpec;
@@ -828,3 +832,14 @@ export interface ListSnapshotsParams {
   page?: number;
   pageSize?: number;
 }
+
+export interface Workspace { id: string; headRevisionId: string }
+export interface WorkspaceMount { workspaceId: string; revisionId: string }
+export interface WorkspaceRevision extends WorkspaceMount { published: boolean }
+export interface WorkspaceAttachment extends WorkspaceMount {
+  id: string;
+  state: string;
+  checkpointId?: string;
+  result?: WorkspaceRevision;
+}
+export interface WorkspaceFile { path: string; contentBase64: string }

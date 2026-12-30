@@ -235,3 +235,18 @@ func loadWireFixture(t *testing.T, name string) map[string]string {
 	require.NoError(t, json.Unmarshal(fixtureBytes, &fixture))
 	return fixture
 }
+
+func TestWorkspaceRequiresExplicitResume(t *testing.T) {
+	probe := ClassifySandboxInfo(&fastpathv2.SandboxInfo{
+		Identity:   &fastpathv2.SandboxIdentity{Name: "fsb-ws-original"},
+		Runtime:    &fastpathv2.RuntimeInfo{State: fastpathv2.RuntimeState_RUNTIME_STATE_PAUSED},
+		Checkpoint: &fastpathv2.CheckpointInfo{CheckpointId: "k1"},
+	})
+	require.Equal(t, SandboxPhaseNotReady, probe.Phase)
+	lifecycle := &scriptedLifecycleRPCs{}
+	provider, err := NewFastSandboxProviderWithLifecycle(&fakeFastPathResolver{now: time.Now()}, lifecycle, time.Second, fastpathv2.EndpointAccessMode_CENTRAL_PROXY)
+	require.NoError(t, err)
+	_, err = provider.ResumeSandbox(context.Background(), EndpointTarget{Namespace: "tenant", SandboxID: "fsb-ws-original"}, "k1", "wake")
+	require.ErrorIs(t, err, ErrLifecycleUnavailable)
+	require.Empty(t, lifecycle.resumeRequests)
+}

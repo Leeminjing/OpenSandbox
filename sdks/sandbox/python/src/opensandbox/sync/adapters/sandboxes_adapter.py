@@ -18,6 +18,7 @@ Synchronous sandbox service adapter implementation.
 """
 
 import logging
+from base64 import b64decode, b64encode
 from datetime import datetime, timedelta
 
 import httpx
@@ -40,6 +41,30 @@ from opensandbox.adapters.converter.template_model_converter import (
     TemplateModelConverter,
 )
 from opensandbox.adapters.sandboxes_adapter import encode_metadata_filter
+from opensandbox.api.lifecycle.api.workspaces import (
+    create_workspace as api_create_workspace,
+)
+from opensandbox.api.lifecycle.api.workspaces import (
+    finish_workspace as api_finish_workspace,
+)
+from opensandbox.api.lifecycle.api.workspaces import (
+    fork_workspace as api_fork_workspace,
+)
+from opensandbox.api.lifecycle.api.workspaces import get_workspace as api_get_workspace
+from opensandbox.api.lifecycle.api.workspaces import (
+    pin_workspace_revision as api_pin_workspace_revision,
+)
+from opensandbox.api.lifecycle.api.workspaces import (
+    read_workspace_file as api_read_workspace_file,
+)
+from opensandbox.api.lifecycle.api.workspaces import (
+    write_workspace_file as api_write_workspace_file,
+)
+from opensandbox.api.lifecycle.models.workspace import Workspace as ApiWorkspace
+from opensandbox.api.lifecycle.models.workspace_file import WorkspaceFile
+from opensandbox.api.lifecycle.models.workspace_revision import (
+    WorkspaceRevision as ApiWorkspaceRevision,
+)
 from opensandbox.api.lifecycle.types import UNSET
 from opensandbox.config.connection_sync import ConnectionConfigSync
 from opensandbox.internal.readiness import constrain_readiness_request
@@ -68,6 +93,7 @@ from opensandbox.models.templates import (
     TemplateFilter,
     TemplateInfo,
 )
+from opensandbox.models.workspaces import Workspace, WorkspaceMount, WorkspaceRevision
 from opensandbox.sync.services.sandbox import SandboxesSync
 
 logger = logging.getLogger(__name__)
@@ -146,6 +172,7 @@ class SandboxesAdapterSync(SandboxesSync):
         credential_proxy: CredentialProxyConfig | None = None,
         resource_requests: dict[str, str] | None = None,
         lifecycle: SandboxLifecycle | None = None,
+        workspace: WorkspaceMount | None = None,
     ) -> SandboxCreateResponse:
         logger.info(
             f"Creating sandbox with startup source: {spec.image if spec is not None else snapshot_id}"
@@ -172,6 +199,7 @@ class SandboxesAdapterSync(SandboxesSync):
                 snapshot_id=snapshot_id,
                 resource_requests=resource_requests,
                 lifecycle=lifecycle,
+                workspace=workspace,
             )
             response_obj = post_sandboxes.sync_detailed(
                 client=self._get_client(), body=create_request
@@ -199,6 +227,7 @@ class SandboxesAdapterSync(SandboxesSync):
         env: dict[str, str] | None = None,
         volumes: list[Volume] | None = None,
         secure_access: bool = False,
+        workspace: WorkspaceMount | None = None,
     ) -> SandboxCreateResponse:
         try:
             from opensandbox.api.lifecycle.api.sandboxes import post_sandboxes
@@ -216,6 +245,7 @@ class SandboxesAdapterSync(SandboxesSync):
                 env=env,
                 volumes=volumes,
                 secure_access=secure_access,
+                workspace=workspace,
             )
             response_obj = post_sandboxes.sync_detailed(
                 client=self._get_client(), body=create_request
@@ -395,6 +425,79 @@ class SandboxesAdapterSync(SandboxesSync):
                 exc_info=e,
             )
             raise ExceptionConverter.to_sandbox_exception(e) from e
+
+    def create_workspace(self, path: str, content: bytes) -> Workspace:
+        response = api_create_workspace.sync_detailed(
+            client=self._client,
+            body=WorkspaceFile(path=path, content_base_64=b64encode(content).decode()),
+        )
+        handle_api_error(response, "create_workspace")
+        parsed = require_parsed(response, ApiWorkspace, "create_workspace")
+        return Workspace.model_validate(parsed.to_dict())
+
+    def get_workspace(self, workspace_id: str) -> Workspace:
+        response = api_get_workspace.sync_detailed(
+            client=self._client, workspace_id=workspace_id
+        )
+        handle_api_error(response, "get_workspace")
+        parsed = require_parsed(response, ApiWorkspace, "get_workspace")
+        return Workspace.model_validate(parsed.to_dict())
+
+    def read_workspace_file(
+        self, workspace_id: str, path: str, revision_id: str | None = None
+    ) -> bytes:
+        response = api_read_workspace_file.sync_detailed(
+            client=self._client,
+            workspace_id=workspace_id,
+            path=path,
+            revision_id=revision_id if revision_id is not None else UNSET,
+        )
+        handle_api_error(response, "read_workspace_file")
+        parsed = require_parsed(response, WorkspaceFile, "read_workspace_file")
+        return b64decode(parsed.content_base_64, validate=True)
+
+    def write_workspace_file(
+        self, workspace_id: str, base_revision_id: str, path: str, content: bytes
+    ) -> WorkspaceRevision:
+        response = api_write_workspace_file.sync_detailed(
+            client=self._client,
+            workspace_id=workspace_id,
+            base_revision_id=base_revision_id,
+            body=WorkspaceFile(path=path, content_base_64=b64encode(content).decode()),
+        )
+        handle_api_error(response, "write_workspace_file")
+        parsed = require_parsed(response, ApiWorkspaceRevision, "write_workspace_file")
+        return WorkspaceRevision.model_validate(parsed.to_dict())
+
+    def pin_workspace_revision(
+        self, workspace_id: str, revision_id: str | None = None
+    ) -> WorkspaceRevision:
+        response = api_pin_workspace_revision.sync_detailed(
+            client=self._client,
+            workspace_id=workspace_id,
+            revision_id=revision_id if revision_id is not None else UNSET,
+        )
+        handle_api_error(response, "pin_workspace_revision")
+        parsed = require_parsed(
+            response, ApiWorkspaceRevision, "pin_workspace_revision"
+        )
+        return WorkspaceRevision.model_validate(parsed.to_dict())
+
+    def fork_workspace(self, workspace_id: str, revision_id: str) -> Workspace:
+        response = api_fork_workspace.sync_detailed(
+            client=self._client, workspace_id=workspace_id, revision_id=revision_id
+        )
+        handle_api_error(response, "fork_workspace")
+        parsed = require_parsed(response, ApiWorkspace, "fork_workspace")
+        return Workspace.model_validate(parsed.to_dict())
+
+    def finish_workspace(self, sandbox_id: str) -> WorkspaceRevision:
+        response = api_finish_workspace.sync_detailed(
+            client=self._client, sandbox_id=sandbox_id
+        )
+        handle_api_error(response, "finish_workspace")
+        parsed = require_parsed(response, ApiWorkspaceRevision, "finish_workspace")
+        return WorkspaceRevision.model_validate(parsed.to_dict())
 
     def pause_sandbox(self, sandbox_id: str) -> None:
         try:

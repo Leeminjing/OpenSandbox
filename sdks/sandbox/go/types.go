@@ -333,8 +333,9 @@ type SandboxLifecycle struct {
 
 // CreateSandboxRequest is the request body for creating a new sandbox.
 type CreateSandboxRequest struct {
-	Image      *ImageSpec `json:"image,omitempty"`
-	SnapshotID string     `json:"snapshotId,omitempty"`
+	Workspace  *WorkspaceMount `json:"workspace,omitempty"`
+	Image      *ImageSpec      `json:"image,omitempty"`
+	SnapshotID string          `json:"snapshotId,omitempty"`
 	// TemplateID creates the sandbox from a Succeeded fsb template. It is
 	// mutually exclusive with Image and SnapshotID; in template mode the
 	// workload shape is fixed by the template's golden image, so only
@@ -394,17 +395,18 @@ type AllocationSummary struct {
 }
 
 type SandboxInfo struct {
-	ID         string             `json:"id"`
-	Image      *ImageSpec         `json:"image,omitempty"`
-	SnapshotID string             `json:"snapshotId,omitempty"`
-	Status     SandboxStatus      `json:"status"`
-	Metadata   map[string]string  `json:"metadata,omitempty"`
-	Extensions map[string]string  `json:"extensions,omitempty"`
-	Entrypoint []string           `json:"entrypoint"`
-	ExpiresAt  *time.Time         `json:"expiresAt,omitempty"`
-	CreatedAt  time.Time          `json:"createdAt"`
-	Platform   *PlatformSpec      `json:"platform,omitempty"`
-	Allocation *AllocationSummary `json:"allocation,omitempty"`
+	WorkspaceAttachment *WorkspaceAttachment `json:"workspaceAttachment,omitempty"`
+	ID                  string               `json:"id"`
+	Image               *ImageSpec           `json:"image,omitempty"`
+	SnapshotID          string               `json:"snapshotId,omitempty"`
+	Status              SandboxStatus        `json:"status"`
+	Metadata            map[string]string    `json:"metadata,omitempty"`
+	Extensions          map[string]string    `json:"extensions,omitempty"`
+	Entrypoint          []string             `json:"entrypoint"`
+	ExpiresAt           *time.Time           `json:"expiresAt,omitempty"`
+	CreatedAt           time.Time            `json:"createdAt"`
+	Platform            *PlatformSpec        `json:"platform,omitempty"`
+	Allocation          *AllocationSummary   `json:"allocation,omitempty"`
 }
 
 type SnapshotState string

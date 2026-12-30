@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import logging
+import re
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Body, Header, HTTPException, Query, Request, status
@@ -53,6 +54,11 @@ from opensandbox_server.services.constants import (
     SandboxErrorCodes,
 )
 from opensandbox_server.services.factory import create_sandbox_service
+from opensandbox_server.services.workspaces.service import (
+    for_sandbox,
+    get_service as workspace_service,
+    invalid,
+)
 from opensandbox_server.services.helpers import run_create_with_disconnect_rollback
 from opensandbox_server.services.lifecycle_history import (
     load_sandbox_for_history_delete,
@@ -129,6 +135,11 @@ async def create_sandbox(
     http_request: Request = None,  # type: ignore[assignment]
 ) -> CreateSandboxResponse | Response:
     """Create a sandbox from an image, snapshot, template, or configured pool."""
+    if any(
+        v.pvc and re.fullmatch(r"osb-ws-[a-f0-9]{32}(?:-pvc)?", v.pvc.claim_name)
+        for v in request.volumes or []
+    ):
+        raise invalid("Workspace claims are private.")
     validate_extensions(request.extensions)
     validate_runtime_init_extension(
         request.extensions,
@@ -143,6 +154,8 @@ async def create_sandbox(
         with snapshot_restore_inflight(request.snapshot_id, template_id=request.template_id):
             if not (request.template_id or "").strip():
                 request = await resolve_sandbox_image_from_request(request)
+            if request.workspace:
+                return await workspace_service().attach(sandbox_service, request)
             return await sandbox_service.create_sandbox(request)
 
     result = await run_create_with_disconnect_rollback(http_request, sandbox_service, _create)
@@ -212,7 +225,11 @@ def get_sandbox(
     Returns the complete sandbox information including image specification,
     status, metadata, and timestamps.
     """
-    return sandbox_service.get_sandbox(sandbox_id)
+    sandbox = sandbox_service.get_sandbox(sandbox_id)
+    service = for_sandbox(sandbox_id)
+    if service and (record := service.lookup(sandbox_id)):
+        sandbox.workspace_attachment = record[0]
+    return sandbox
 
 
 @router.patch(
@@ -282,7 +299,11 @@ def delete_sandbox(
     final_sandbox = load_sandbox_for_history_delete(
         lambda: sandbox_service.get_sandbox(sandbox_id)
     )
-    sandbox_service.delete_sandbox(sandbox_id)
+    service = for_sandbox(sandbox_id)
+    if service and (record := service.lookup(sandbox_id)):
+        service.discard(sandbox_service, sandbox_id, record)
+    else:
+        sandbox_service.delete_sandbox(sandbox_id)
     schedule_lifecycle_history_delete(background_tasks, sandbox_id, final_sandbox)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -311,7 +332,11 @@ def pause_sandbox(
     Pauses a running sandbox while preserving its state.
     Poll GET /sandboxes/{sandboxId} to track state transition through Pausing and eventually Paused.
     """
-    sandbox_service.pause_sandbox(sandbox_id)
+    service = for_sandbox(sandbox_id)
+    if service:
+        service.finish(sandbox_service, sandbox_id, pause=True)
+    else:
+        sandbox_service.pause_sandbox(sandbox_id)
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
@@ -352,7 +377,10 @@ def resume_sandbox(
     Other Failed sandboxes return 409 Conflict.
     Poll GET /sandboxes/{sandboxId} to track progress through Resuming.
     """
-    if request is not None and request.timeout is not None:
+    service = for_sandbox(sandbox_id)
+    if service:
+        service.resume(sandbox_service, sandbox_id, request.timeout if request else None)
+    elif request is not None and request.timeout is not None:
         sandbox_service.resume_sandbox_with_timeout(sandbox_id, request.timeout)
     else:
         sandbox_service.resume_sandbox(sandbox_id)

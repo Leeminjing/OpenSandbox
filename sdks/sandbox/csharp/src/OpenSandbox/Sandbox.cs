@@ -250,6 +250,7 @@ public sealed class Sandbox : IAsyncDisposable
                 : null,
             CredentialProxy = options.CredentialProxy,
             Volumes = options.Volumes,
+            Workspace = options.Workspace,
             Extensions = options.Extensions?.ToDictionary(kv => kv.Key, kv => (object)kv.Value)
         };
 
@@ -308,6 +309,7 @@ public sealed class Sandbox : IAsyncDisposable
         var request = new CreateSandboxRequest
         {
             TemplateId = options.TemplateId,
+            Workspace = options.Workspace,
             Timeout = options.TimeoutSeconds,
             Env = options.Env,
             SecureAccess = options.SecureAccess,
@@ -802,6 +804,13 @@ public sealed class Sandbox : IAsyncDisposable
     public Task<SandboxMetrics> GetMetricsAsync(CancellationToken cancellationToken = default)
     {
         return Metrics.GetMetricsAsync(cancellationToken);
+    }
+
+    public Task<WorkspaceRevision> FinishAsync(CancellationToken cancellationToken = default)
+    {
+        (_sandboxes as Adapters.SandboxesAdapter)?.InvalidateEndpointCache(Id);
+        return (_sandboxes as IWorkspaces ?? throw new NotSupportedException("Workspace operations unavailable."))
+            .FinishWorkspaceAsync(Id, cancellationToken);
     }
 
     /// <summary>

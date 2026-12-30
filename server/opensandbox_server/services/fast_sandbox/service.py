@@ -762,7 +762,7 @@ class FastSandboxService(SandboxService, ExtensionService):
                     )
                 create_request = map_template_create_request(
                     request,
-                    sandbox_id=self.generate_sandbox_id(),
+                    sandbox_id=request._workspace_sandbox_id or self.generate_sandbox_id(),
                     namespace=namespace,
                     now=created_at,
                     image_ref=image_ref,
@@ -1229,6 +1229,84 @@ class FastSandboxService(SandboxService, ExtensionService):
                 pre_delete_resource_version=pre_delete_resource_version,
             )
 
+    def prepare_workspace(self, storage, namespace, node, layer, revision):
+        from .create_mapping import derive_volume_fs_uuid
+
+        return storage.call(
+            "prepare",
+            revision=revision,
+            layer=layer,
+            fs_uuid=derive_volume_fs_uuid(namespace, layer),
+        )
+
+    def _workspace_info(self, sandbox_id, layer):
+        from opensandbox_server.repositories.workspaces.base import conflict
+
+        try:
+            info = self._fastpath.get_sandbox(self._resolve_namespace(), sandbox_id).sandbox
+        except FastPathError as exc:
+            raise self._fastpath_http_error(exc) from exc
+        if (
+            not info.identity.uid
+            or len(info.volumes) != 1
+            or info.volumes[0].claim_name != layer
+            or info.volumes[0].read_only
+        ):
+            raise conflict()
+        return info
+
+    def workspace_checkpoint(self, sandbox_id, layer):
+        from .status_mapping import published_workspace_checkpoint
+
+        info = self._workspace_info(sandbox_id, layer)
+        return info.identity.uid, published_workspace_checkpoint(info)
+
+    def freeze_workspace(self, sandbox_id, layer):
+        from .status_mapping import published_workspace_checkpoint
+
+        info = self._workspace_info(sandbox_id, layer)
+        uid = info.identity.uid
+        checkpoint = published_workspace_checkpoint(info)
+        if info.runtime.state == pb2.RUNTIME_STATE_READY:
+            self.pause_sandbox(sandbox_id)
+        deadline = time.monotonic() + self._k8s.fastpath_checkpoint_timeout_seconds
+        while not checkpoint:
+            if time.monotonic() >= deadline:
+                raise HTTPException(
+                    503,
+                    detail={
+                        "code": "WORKSPACE::CHECKPOINT_PENDING",
+                        "message": "Checkpoint is not durable yet.",
+                    },
+                )
+            time.sleep(0.2)
+            current, checkpoint = self.workspace_checkpoint(sandbox_id, layer)
+            if current != uid:
+                raise HTTPException(
+                    409,
+                    detail={
+                        "code": "WORKSPACE::IDENTITY_CHANGED",
+                        "message": "Sandbox identity changed.",
+                    },
+                )
+        return uid, checkpoint
+
+    def stop_workspace(self, namespace, sandbox_id, layer):
+        from opensandbox_server.repositories.workspaces.base import conflict
+
+        info = self._workspace_info(sandbox_id, layer)
+        if info.runtime.state != pb2.RUNTIME_STATE_READY:
+            raise conflict()
+        self.delete_sandbox(sandbox_id)
+
+    def discard_workspace(self, storage, namespace, sandbox_id, layer):
+        try:
+            self.delete_sandbox(sandbox_id)
+        except HTTPException as exc:
+            if exc.status_code != 404:
+                raise
+        storage.call("discard", layer=layer)
+
     def pause_sandbox(self, sandbox_id: str) -> None:
         """Persist the pause intent; PAUSING -> PAUSED completes asynchronously."""
         metadata = self._get_cr(sandbox_id)["metadata"]
@@ -1261,11 +1339,24 @@ class FastSandboxService(SandboxService, ExtensionService):
     def resume_sandbox_with_timeout(self, sandbox_id: str, timeout: int) -> None:
         self._resume_sandbox(sandbox_id, timeout)
 
-    def _resume_sandbox(self, sandbox_id: str, timeout: int | None) -> None:
+    def resume_workspace(self, sandbox_id, timeout, checkpoint, uid):
+        self._resume_sandbox(sandbox_id, timeout, checkpoint, uid)
+
+    def _resume_sandbox(
+        self, sandbox_id: str, timeout: int | None, checkpoint: str = "", uid: str = ""
+    ) -> None:
         """Persist the resume intent; fast-sandbox restores the checkpoint
         (possibly on another Fastlet) and routes must be re-resolved."""
         metadata = self._get_cr(sandbox_id)["metadata"]
         namespace = metadata["namespace"]
+        if sandbox_id.startswith("fsb-ws-") and (not checkpoint or metadata["uid"] != uid):
+            raise HTTPException(
+                409,
+                detail={
+                    "code": "WORKSPACE::CHECKPOINT_REQUIRED",
+                    "message": "Explicit paired resume required.",
+                },
+            )
         deadline = None
         if timeout is not None:
             # Round up to whole seconds so a one-second lifetime stays in the future.
@@ -1282,6 +1373,7 @@ class FastSandboxService(SandboxService, ExtensionService):
                 namespace,
                 sandbox_id,
                 expires_at_unix_seconds=deadline,
+                **({"expected_checkpoint_id": checkpoint} if checkpoint else {}),
                 expected_uid=metadata["uid"],
                 request_id=get_request_id() or "",
             )

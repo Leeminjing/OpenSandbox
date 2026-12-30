@@ -44,6 +44,17 @@ OPENSANDBOX_TEST_FSB_TEMPLATE_ID="$(cat "$WORK/template-id")" make test-fsb
 
 The independent port-scope packet-level test requires the controlled MITM echo container on the kind network: the same handler serves HTTP on TCP 18082/18083 and CA-signed TLS on TCP 443. `integration-env.sh sdk-e2e` inspects that container and exports `OPENSANDBOX_TEST_FSB_EGRESS_TARGET_IP` and `OPENSANDBOX_TEST_FSB_EGRESS_TARGET_DOMAIN` (from `MITM_ECHO_DOMAIN`, default `echo.test`); set these when running manually and use a template with curl and the existing MITM CA baked into its system trust store. TLS probes use `--resolve` with normal certificate verification, never `-k`, and a separate default-allow sandbox proves fixture health and isolation. If the target IP is unset, only this packet-level test is skipped; the port-scope contract test still runs when the fsb template is configured.
 
+#### Durable workspace handoff
+
+Run the seven journeys against a [workspace-enabled deployment](../../docs/guides/workspaces.md). Set `OPENSANDBOX_TEST_DOMAIN`, `OPENSANDBOX_TEST_PROTOCOL` and `OPENSANDBOX_TEST_API_KEY` for the lifecycle server. Set `WORKSPACE_CPU_TEMPLATE` to a two-vCPU Firecracker template with Python 3, coreutils and checkpoint support. Set `WORKSPACE_GPU_IMAGE` to a BatchSandbox image that can run `nvidia-smi` with an allocated GPU. Use a disposable test namespace because sealed revisions survive sandbox cleanup.
+
+```bash
+cd tests/python
+WORKSPACE_E2E=1 uv run pytest tests/test_workspace_e2e.py -vv -rs
+```
+
+All seven cases must pass. A skipped run does not verify workspace handoff. The [storage tests](../../components/workspace-storage/README.md) separately check physical extent sharing and POSIX leases.
+
 #### Runtime env and prewarmed entrypoint continuity
 
 `integration-env.sh sdk-e2e` enables `test_01c_template_runtime_env_keeps_prewarmed_entrypoint` on the active pool by default. Both integration pool fixtures declare the runtime-init handler supported by the pinned fast-sandbox source. The test builds one native template whose entrypoint records its startup count, PID and process start time, then creates separate sandboxes with omitted env, empty env and runtime overrides. Each new command must see its own `OPENSANDBOX_ID` and expected env while the prewarmed process retains one startup and its baked environment.

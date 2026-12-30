@@ -395,6 +395,10 @@ def map_template_create_request(
 
     _validate_metadata(create.metadata)
 
+    if request.workspace and not _quantities_equal(str((template_machine or {}).get("cpu")), "2"):
+        raise UnsupportedFieldError(
+            "templateId", "Workspace preprocessing requires a two-vCPU template."
+        )
     if pool_is_resource_aware:
         _set_resource_limits(create, template_machine, "templateMachine")
 

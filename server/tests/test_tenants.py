@@ -611,3 +611,34 @@ def test_startup_validation_http_provider_skipped_with_warning(monkeypatch):
         )
     finally:
         provider.close()
+
+
+def test_workspace_namespace_follows_current_tenant(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from opensandbox_server.repositories.workspaces.sqlite import SQLiteWorkspaceRepository
+    from opensandbox_server.services.workspaces import service
+    from opensandbox_server.tenants.context import get_current_tenant, set_current_tenant
+    from opensandbox_server.tenants.models import TenantEntry
+
+    repo = SQLiteWorkspaceRepository(tmp_path / "workspaces.db")
+    config = SimpleNamespace(workspace=SimpleNamespace(socket="/storage.sock", node="node"))
+    monkeypatch.setattr(service, "get_config", lambda: config)
+    monkeypatch.setattr(service, "get_workspace_repository", lambda: repo)
+    previous = get_current_tenant()
+    try:
+        set_current_tenant(TenantEntry(name="a", namespace="ns-a"))
+        owner = service.get_service()
+        w = repo.create(owner.ns, "v1")
+        repo.bind("fsb-ws-a", owner.pin(w.id), "disk", "fsb")
+        set_current_tenant(TenantEntry(name="b", namespace="ns-b"))
+        other = service.get_service()
+        assert other.storage.namespace == "ns-b"
+        with pytest.raises(HTTPException) as denied:
+            other.fork(w.id, "v1")
+        assert denied.value.status_code == 404
+        with pytest.raises(HTTPException) as denied:
+            service.for_sandbox("fsb-ws-a")
+        assert denied.value.status_code == 404
+    finally:
+        set_current_tenant(previous)

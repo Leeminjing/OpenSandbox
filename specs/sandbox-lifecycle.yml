@@ -50,7 +50,197 @@ tags:
     description: Fast-sandbox golden-image template management (Kubernetes runtime with FastPath)
   - name: Metrics
     description: Best-effort SDK telemetry ingestion for server-side aggregation
+  - name: Workspaces
+    description: |
+      Persistent files and versioned compute attachments. Supply workspace on sandbox creation with a two-vCPU Firecracker template or a BatchSandbox image and a positive resourceLimits.gpu value. The private 1 GiB ext4 mount at /workspace is exclusive. Omit additional volumes, poolRef, snapshots and idlePolicy. Explicit pause waits for a durable checkpoint and a sealed revision. Resume the original sandbox ID to continue on an independent fork, then query workspaceAttachment for its workspace ID. Deletion discards private changes.
 paths:
+  /workspaces:
+    post:
+      operationId: createWorkspace
+      tags: [Workspaces]
+      summary: Create a workspace with its initial file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceFile'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        default:
+          description: Invalid request, inaccessible resource, incompatible state or storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /workspaces/{workspaceId}:
+    get:
+      operationId: getWorkspace
+      tags: [Workspaces]
+      summary: Read the current head
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        default:
+          description: Invalid request, inaccessible resource, incompatible state or storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /workspaces/{workspaceId}/files:
+    get:
+      operationId: readWorkspaceFile
+      tags: [Workspaces]
+      summary: Read a sealed file at HEAD or a selected revision
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+        - name: path
+          in: query
+          required: true
+          schema: {type: string, minLength: 1}
+        - name: revisionId
+          in: query
+          required: false
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceFile'
+        default:
+          description: Invalid request, inaccessible resource, incompatible state or storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: writeWorkspaceFile
+      tags: [Workspaces]
+      summary: Seal an edit and publish only if HEAD still matches baseRevisionId
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+        - name: baseRevisionId
+          in: query
+          required: true
+          schema: {type: string, minLength: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceFile'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceRevision'
+        default:
+          description: Invalid request, inaccessible resource, incompatible state or storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /workspaces/{workspaceId}/pin:
+    get:
+      operationId: pinWorkspaceRevision
+      tags: [Workspaces]
+      summary: Resolve HEAD or a retained revision to an immutable reference
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+        - name: revisionId
+          in: query
+          required: false
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceRevision'
+        default:
+          description: Invalid request, inaccessible resource, incompatible state or storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /workspaces/{workspaceId}/fork:
+    post:
+      operationId: forkWorkspace
+      tags: [Workspaces]
+      summary: Create an independent head sharing the selected sealed blocks
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+        - name: revisionId
+          in: query
+          required: true
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        default:
+          description: Invalid request, inaccessible resource, incompatible state or storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /sandboxes/{sandboxId}/finish:
+    post:
+      operationId: finishWorkspace
+      tags: [Workspaces]
+      summary: Stop compute and seal the attachment. A conflict returns the readable result with published false
+      parameters:
+        - name: sandboxId
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceRevision'
+        default:
+          description: Invalid request, inaccessible resource, incompatible state or storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /sandboxes/{sandboxId}/networkpolicy:
     parameters:
       - $ref: '#/components/parameters/SandboxId'
@@ -1701,6 +1891,43 @@ components:
         X-Request-ID:
           $ref: '#/components/headers/XRequestId'
   schemas:
+    Workspace:
+      type: object
+      required: [id, headRevisionId]
+      properties:
+        id: {type: string}
+        headRevisionId: {type: string}
+    WorkspaceFile:
+      type: object
+      required: [path, contentBase64]
+      properties:
+        path: {type: string, minLength: 1, description: Relative path within the workspace}
+        contentBase64: {type: string, description: Standard base64 encoded file bytes}
+    WorkspaceRevision:
+      type: object
+      required: [workspaceId, revisionId, published]
+      properties:
+        workspaceId: {type: string}
+        revisionId: {type: string}
+        published: {type: boolean, description: Whether this revision was published to HEAD at creation. A false result remains readable.}
+    WorkspaceMount:
+      type: object
+      description: Attach an exclusive private clone of this revision at /workspace. Requires a volume-enabled Fast Sandbox template or BatchSandbox image. Use explicit pause and resume.
+      required: [workspaceId, revisionId]
+      properties:
+        workspaceId: {type: string, minLength: 1}
+        revisionId: {type: string, minLength: 1}
+    WorkspaceAttachment:
+      type: object
+      required: [id, workspaceId, revisionId, state]
+      properties:
+        id: {type: string}
+        workspaceId: {type: string}
+        revisionId: {type: string, description: Base revision of this binding}
+        state: {type: string, description: Current attachment state}
+        checkpointId: {type: string, description: Present after durable pause pairing. Resume restores this checkpoint on a fork.}
+        result:
+          $ref: '#/components/schemas/WorkspaceRevision'
     MetricsEvent:
       type: object
       description: |
@@ -1815,6 +2042,8 @@ components:
       type: object
       description: Response from creating a new sandbox. Contains essential information without startup source details and updatedAt.
       properties:
+        workspaceAttachment:
+          $ref: '#/components/schemas/WorkspaceAttachment'
         id:
           type: string
           description: Unique sandbox identifier
@@ -1986,6 +2215,8 @@ components:
       type: object
       description: Runtime execution environment provisioned from a container image or restored from a snapshot
       properties:
+        workspaceAttachment:
+          $ref: '#/components/schemas/WorkspaceAttachment'
         id:
           type: string
           description: Unique sandbox identifier
@@ -2443,6 +2674,8 @@ components:
 
         **Note**: API Key authentication is required via the `OPEN-SANDBOX-API-KEY` header.
       properties:
+        workspace:
+          $ref: '#/components/schemas/WorkspaceMount'
         image:
           $ref: '#/components/schemas/ImageSpec'
           description: |

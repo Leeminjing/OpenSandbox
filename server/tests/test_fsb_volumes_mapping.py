@@ -840,3 +840,41 @@ def test_fastpath_ordinary_resource_exhausted_still_maps_to_429():
     )
     assert http_exc.status_code == 429
     assert http_exc.detail["code"] == SandboxErrorCodes.FSB_API_ERROR
+
+
+def test_workspace_requires_two_vcpus_and_existing_private_volume():
+    layer = "osb-ws-" + uuid.uuid4().hex
+    req = CreateSandboxRequest(
+        templateId="tpl-123",
+        timeout=600,
+        workspace={"workspaceId": "w", "revisionId": "v0"},
+        volumes=[
+            Volume(
+                name="workspace",
+                pvc=PVC(claimName=layer, createIfNotExists=False, storage="1Gi"),
+                mountPath="/workspace",
+            )
+        ],
+    )
+
+    def mapped(cpu):
+        return map_template_create_request(
+            req,
+            sandbox_id="fsb-ws-1",
+            namespace="ns",
+            image_ref="oci://registry.example.com/tpl@sha256:abc",
+            entrypoint=["sleep", "infinity"],
+            now=NOW,
+            template_machine={"cpu": cpu, "memory": "1Gi"},
+            pool_runtime="firecracker",
+            pool_volumes_enabled=True,
+            template_pci_enabled=True,
+        )
+
+    with pytest.raises(UnsupportedFieldError):
+        mapped("1")
+    (volume,) = mapped("2000m").volumes
+    assert volume.claim_name == layer and volume.fs_uuid == derive_volume_fs_uuid("ns", layer)
+    assert not volume.create_if_not_exists and not volume.read_only
+    assert not volume.delete_on_termination
+    assert volume.mounts[0].mount_path == "/workspace"

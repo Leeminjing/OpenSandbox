@@ -128,6 +128,8 @@ from opensandbox_server.api.diagnostics import router as diagnostics_router  # n
 from opensandbox_server.api.metrics import router as metrics_router  # noqa: E402
 from opensandbox_server.api.pool import router as pool_router  # noqa: E402
 from opensandbox_server.api.lifecycle import router, sandbox_service, snapshot_service  # noqa: E402
+from opensandbox_server.api.workspaces import router as workspace_router  # noqa: E402
+from opensandbox_server.repositories.workspaces.factory import close_workspace_repository  # noqa: E402
 from opensandbox_server.api.proxy import router as proxy_router  # noqa: E402
 from opensandbox_server.api.network_policy import router as policy_router  # noqa: E402
 from opensandbox_server.api.credential_vault import router as credential_vault_router  # noqa: E402
@@ -206,6 +208,7 @@ async def _shutdown_lifespan_resources(app: FastAPI) -> None:
     await _run_step("snapshot_service.close", snapshot_service.close)
     await _run_step("close_snapshot_repository", close_snapshot_repository)
     await _run_step("drain_lifecycle_history_renewals", drain_lifecycle_history_renewals)
+    await _run_step("close_workspace_repository", close_workspace_repository)
     await _run_step("close_lifecycle_history_repository", close_lifecycle_history_repository)
     await _run_step("close_template_service", close_template_service)
     if tenant_provider is not None:
@@ -408,6 +411,7 @@ app.add_middleware(HttpMetricsMiddleware)
 # IMPORTANT: non-proxy routers MUST be registered before proxy_router
 # because proxy_router contains catch-all routes that would swallow diagnostics paths.
 app.include_router(router)
+app.include_router(workspace_router)
 app.include_router(diagnostics_router)
 app.include_router(pool_router)
 app.include_router(templates_router)
@@ -416,6 +420,7 @@ app.include_router(policy_router)
 app.include_router(credential_vault_router)
 app.include_router(jwks_router)
 app.include_router(router, prefix="/v1")
+app.include_router(workspace_router, prefix="/v1")
 app.include_router(diagnostics_router, prefix="/v1")
 app.include_router(pool_router, prefix="/v1")
 app.include_router(templates_router, prefix="/v1")

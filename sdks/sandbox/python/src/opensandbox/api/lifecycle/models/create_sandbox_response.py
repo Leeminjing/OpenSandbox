@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from ..models.create_sandbox_response_metadata import CreateSandboxResponseMetadata
     from ..models.platform_spec import PlatformSpec
     from ..models.sandbox_status import SandboxStatus
+    from ..models.workspace_attachment import WorkspaceAttachment
 
 
 T = TypeVar("T", bound="CreateSandboxResponse")
@@ -47,6 +48,7 @@ class CreateSandboxResponse:
         entrypoint (list[str]): Entry process specification for the sandbox. For image-created sandboxes,
             this is copied from the creation request. For snapshot-created sandboxes,
             this is restored from the snapshot.
+        workspace_attachment (WorkspaceAttachment | Unset):
         metadata (CreateSandboxResponseMetadata | Unset): Custom metadata from creation request
         extensions (CreateSandboxResponseExtensions | Unset): Opaque extension data restored from provider-specific
             storage
@@ -70,6 +72,7 @@ class CreateSandboxResponse:
     status: SandboxStatus
     created_at: datetime.datetime
     entrypoint: list[str]
+    workspace_attachment: WorkspaceAttachment | Unset = UNSET
     metadata: CreateSandboxResponseMetadata | Unset = UNSET
     extensions: CreateSandboxResponseExtensions | Unset = UNSET
     platform: PlatformSpec | Unset = UNSET
@@ -84,6 +87,10 @@ class CreateSandboxResponse:
         created_at = self.created_at.isoformat()
 
         entrypoint = self.entrypoint
+
+        workspace_attachment: dict[str, Any] | Unset = UNSET
+        if not isinstance(self.workspace_attachment, Unset):
+            workspace_attachment = self.workspace_attachment.to_dict()
 
         metadata: dict[str, Any] | Unset = UNSET
         if not isinstance(self.metadata, Unset):
@@ -111,6 +118,8 @@ class CreateSandboxResponse:
                 "entrypoint": entrypoint,
             }
         )
+        if workspace_attachment is not UNSET:
+            field_dict["workspaceAttachment"] = workspace_attachment
         if metadata is not UNSET:
             field_dict["metadata"] = metadata
         if extensions is not UNSET:
@@ -128,6 +137,7 @@ class CreateSandboxResponse:
         from ..models.create_sandbox_response_metadata import CreateSandboxResponseMetadata
         from ..models.platform_spec import PlatformSpec
         from ..models.sandbox_status import SandboxStatus
+        from ..models.workspace_attachment import WorkspaceAttachment
 
         d = dict(src_dict)
         id = d.pop("id")
@@ -137,6 +147,13 @@ class CreateSandboxResponse:
         created_at = isoparse(d.pop("createdAt"))
 
         entrypoint = cast(list[str], d.pop("entrypoint"))
+
+        _workspace_attachment = d.pop("workspaceAttachment", UNSET)
+        workspace_attachment: WorkspaceAttachment | Unset
+        if isinstance(_workspace_attachment, Unset):
+            workspace_attachment = UNSET
+        else:
+            workspace_attachment = WorkspaceAttachment.from_dict(_workspace_attachment)
 
         _metadata = d.pop("metadata", UNSET)
         metadata: CreateSandboxResponseMetadata | Unset
@@ -171,6 +188,7 @@ class CreateSandboxResponse:
             status=status,
             created_at=created_at,
             entrypoint=entrypoint,
+            workspace_attachment=workspace_attachment,
             metadata=metadata,
             extensions=extensions,
             platform=platform,

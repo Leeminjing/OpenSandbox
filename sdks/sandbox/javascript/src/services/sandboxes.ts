@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import type { Workspace, WorkspaceFile, WorkspaceRevision } from "../models/sandboxes.js";
 import type {
   CreateSnapshotRequest,
   CreateSandboxFromTemplateRequest,
@@ -37,6 +38,13 @@ import type {
 } from "../models/templates.js";
 
 export interface Sandboxes {
+  createWorkspace?(file: WorkspaceFile): Promise<Workspace>;
+  getWorkspace?(workspaceId: string): Promise<Workspace>;
+  readWorkspaceFile?(workspaceId: string, path: string, revisionId?: string): Promise<WorkspaceFile>;
+  writeWorkspaceFile?(workspaceId: string, baseRevisionId: string, file: WorkspaceFile): Promise<WorkspaceRevision>;
+  pinWorkspaceRevision?(workspaceId: string, revisionId?: string): Promise<WorkspaceRevision>;
+  forkWorkspace?(workspaceId: string, revisionId: string): Promise<Workspace>;
+  finishWorkspace?(sandboxId: string): Promise<WorkspaceRevision>;
   createSandbox(
     req: CreateSandboxRequest,
     signal?: AbortSignal,

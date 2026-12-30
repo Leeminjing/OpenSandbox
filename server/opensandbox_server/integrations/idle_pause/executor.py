@@ -63,6 +63,8 @@ class FastPathPauseExecutor:
         self._client = client
 
     def pause(self, candidate: SandboxCandidate) -> PauseOutcome:
+        if candidate.sandbox_id.startswith("fsb-ws-"):
+            return PauseOutcome.STATE_CHANGED
         # Unique per checkpoint intent: retries of one episode share the id
         # (idempotent replay), later episodes differ (dedup cannot replay a
         # rejected earlier attempt).

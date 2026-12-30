@@ -544,6 +544,13 @@ async def await_shielded(future: asyncio.Future[Any]) -> Any:
 
 
 async def _rollback_undelivered_sandbox(service: Any, sandbox_id: str) -> None:
+    from opensandbox_server.services.workspaces.service import for_sandbox
+
+    if workspace := for_sandbox(sandbox_id):
+        await asyncio.to_thread(
+            workspace.discard, service, sandbox_id, workspace.lookup(sandbox_id)
+        )
+        return
     target = service._backend(sandbox_id) if hasattr(service, "_backend") else service
     fsb_rollback = getattr(target, "_rollback_create_intent", None)
     if inspect.iscoroutinefunction(fsb_rollback):

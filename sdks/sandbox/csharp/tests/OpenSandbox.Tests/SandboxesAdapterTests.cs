@@ -28,6 +28,19 @@ namespace OpenSandbox.Tests;
 public class SandboxesAdapterTests
 {
     [Fact]
+    public async Task WorkspaceEdit_PreservesUnpublishedRevision()
+    {
+        var handler = new CapturingHandler("""{"workspaceId":"w","revisionId":"vx","published":false}""");
+        using var client = new HttpClient(handler);
+        var adapter = new SandboxesAdapter(new HttpClientWrapper(client, "http://localhost:8080/v1"));
+        var result = await adapter.WriteWorkspaceFileAsync("w", "v2", new WorkspaceFile("scene", new byte[] { 0, 255 }));
+        handler.PathAndQuery.Should().Be("/v1/workspaces/w/files?baseRevisionId=v2");
+        using var body = JsonDocument.Parse(handler.RequestBody!);
+        body.RootElement.GetProperty("contentBase64").GetString().Should().Be("AP8=");
+        result.Should().Be(new WorkspaceRevision("w", "vx", false));
+    }
+
+    [Fact]
     public async Task ResumeSandbox_ShouldSendLifetimeOnlyWhenSpecified()
     {
         var handler = new CapturingHandler("{}");

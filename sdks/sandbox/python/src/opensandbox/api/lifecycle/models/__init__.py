@@ -114,6 +114,11 @@ from .snapshot import Snapshot
 from .snapshot_mode import SnapshotMode
 from .snapshot_status import SnapshotStatus
 from .volume import Volume
+from .workspace import Workspace
+from .workspace_attachment import WorkspaceAttachment
+from .workspace_file import WorkspaceFile
+from .workspace_mount import WorkspaceMount
+from .workspace_revision import WorkspaceRevision
 
 __all__ = (
     "ActivityProbe",
@@ -214,4 +219,9 @@ __all__ = (
     "SnapshotMode",
     "SnapshotStatus",
     "Volume",
+    "Workspace",
+    "WorkspaceAttachment",
+    "WorkspaceFile",
+    "WorkspaceMount",
+    "WorkspaceRevision",
 )

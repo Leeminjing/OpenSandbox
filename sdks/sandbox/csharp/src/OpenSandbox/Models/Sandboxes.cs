@@ -893,6 +893,8 @@ public class AllocationSummary
 /// </summary>
 public class SandboxInfo
 {
+    public WorkspaceAttachment? WorkspaceAttachment { get; set; }
+
     /// <summary>
     /// Gets or sets the sandbox ID.
     /// </summary>
@@ -979,6 +981,8 @@ public class SandboxMetadataPatch : Dictionary<string, string?>
 /// </summary>
 public class CreateSandboxRequest
 {
+    public WorkspaceMount? Workspace { get; set; }
+
     /// <summary>
     /// Gets or sets the container image specification.
     /// </summary>
@@ -1402,6 +1406,8 @@ public class SandboxLifecycle
 /// </summary>
 public class CreateSandboxResponse
 {
+    public WorkspaceAttachment? WorkspaceAttachment { get; set; }
+
     /// <summary>
     /// Gets or sets the sandbox ID.
     /// </summary>
@@ -1762,3 +1768,15 @@ public static class SandboxOrigin
     /// </summary>
     public const string Unknown = "unknown";
 }
+
+public sealed record Workspace(string Id, string HeadRevisionId);
+
+public sealed record WorkspaceMount(string WorkspaceId, string RevisionId);
+
+public sealed record WorkspaceRevision(string WorkspaceId, string RevisionId, bool Published);
+
+public sealed record WorkspaceFile(string Path, byte[] ContentBase64);
+
+public sealed record WorkspaceAttachment(
+    string Id, string WorkspaceId, string RevisionId, string State,
+    string? CheckpointId = null, WorkspaceRevision? Result = null);

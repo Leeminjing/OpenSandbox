@@ -26,6 +26,9 @@ rbac:
     # -- Target ServiceAccount name fenced in resourceNames for FastPath TokenRequest minting. Empty defaults to the server's own ServiceAccount name.
     serviceAccountName: ""
 
+# -- Hostname label of the node running workspace storage. Empty disables workspaces.
+workspaceNode: ""
+
 # Server configuration
 server:
   # -- Additional environment variables for the server container.

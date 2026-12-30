@@ -138,3 +138,12 @@ def test_request_id_tracks_generation_across_episodes():
 )
 def test_error_mapping(exc, expected):
     assert _execute(StubFastPathClient(exc=exc)) is expected
+
+
+def test_workspace_requires_explicit_pause():
+    from dataclasses import replace
+
+    client = StubFastPathClient()
+    candidate = replace(_candidate(), sandbox_id="fsb-ws-a")
+    assert FastPathPauseExecutor(client).pause(candidate) is PauseOutcome.STATE_CHANGED
+    assert not client.calls

@@ -47,6 +47,7 @@ from opensandbox.models.templates import (
     TemplateFilter,
     TemplateInfo,
 )
+from opensandbox.models.workspaces import Workspace, WorkspaceMount, WorkspaceRevision
 
 
 class Sandboxes(Protocol):
@@ -74,6 +75,7 @@ class Sandboxes(Protocol):
         credential_proxy: CredentialProxyConfig | None = None,
         resource_requests: dict[str, str] | None = None,
         lifecycle: SandboxLifecycle | None = None,
+        workspace: WorkspaceMount | None = None,
     ) -> SandboxCreateResponse:
         """
         Create a new sandbox with the specified configuration.
@@ -112,6 +114,7 @@ class Sandboxes(Protocol):
         env: dict[str, str] | None = None,
         volumes: list[Volume] | None = None,
         secure_access: bool = False,
+        workspace: WorkspaceMount | None = None,
     ) -> SandboxCreateResponse:
         """
         Create a sandbox from a ``Succeeded`` fsb template.
@@ -231,6 +234,28 @@ class Sandboxes(Protocol):
             SandboxException: if the operation fails
         """
         ...
+
+    async def create_workspace(self, path: str, content: bytes) -> Workspace: ...
+
+    async def get_workspace(self, workspace_id: str) -> Workspace: ...
+
+    async def read_workspace_file(
+        self, workspace_id: str, path: str, revision_id: str | None = None
+    ) -> bytes: ...
+
+    async def write_workspace_file(
+        self, workspace_id: str, base_revision_id: str, path: str, content: bytes
+    ) -> WorkspaceRevision: ...
+
+    async def pin_workspace_revision(
+        self, workspace_id: str, revision_id: str | None = None
+    ) -> WorkspaceRevision: ...
+
+    async def fork_workspace(
+        self, workspace_id: str, revision_id: str
+    ) -> Workspace: ...
+
+    async def finish_workspace(self, sandbox_id: str) -> WorkspaceRevision: ...
 
     async def pause_sandbox(self, sandbox_id: str) -> None:
         """

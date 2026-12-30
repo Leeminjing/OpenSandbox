@@ -16,6 +16,9 @@
 
 package com.alibaba.opensandbox.sandbox
 
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.Workspace
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceFile
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.WorkspaceRevision
 import com.alibaba.opensandbox.sandbox.config.ConnectionConfig
 import com.alibaba.opensandbox.sandbox.domain.exceptions.InvalidArgumentException
 import com.alibaba.opensandbox.sandbox.domain.exceptions.SandboxException
@@ -91,6 +94,28 @@ class SandboxManager internal constructor(
     private val logger = LoggerFactory.getLogger(SandboxManager::class.java)
 
     fun httpClientProvider() = httpClientProvider
+
+    fun createWorkspace(file: WorkspaceFile): Workspace =
+        sandboxService.createWorkspace(file)
+
+    fun getWorkspace(workspaceId: String): Workspace =
+        sandboxService.getWorkspace(workspaceId)
+
+    fun readWorkspaceFile(workspaceId: String, path: String, revisionId: String? = null): WorkspaceFile =
+        sandboxService.readWorkspaceFile(workspaceId, path, revisionId)
+
+    fun writeWorkspaceFile(workspaceId: String, baseRevisionId: String, file: WorkspaceFile): WorkspaceRevision =
+        sandboxService.writeWorkspaceFile(workspaceId, baseRevisionId, file)
+
+    fun pinWorkspaceRevision(workspaceId: String, revisionId: String? = null): WorkspaceRevision =
+        sandboxService.pinWorkspaceRevision(workspaceId, revisionId)
+
+    fun forkWorkspace(workspaceId: String, revisionId: String): Workspace =
+        sandboxService.forkWorkspace(workspaceId, revisionId)
+
+    fun finishWorkspace(sandboxId: String): WorkspaceRevision =
+        sandboxService.finishWorkspace(sandboxId)
+
 
     companion object {
         @JvmStatic

@@ -1969,6 +1969,11 @@ class TenantsConfig(BaseModel):
         return self
 
 
+class WorkspaceConfig(BaseModel):
+    socket: str = Field(min_length=1, description="Local workspace storage Unix socket.")
+    node: str = Field(min_length=1, description="Storage node kubernetes.io/hostname value.")
+
+
 class AppConfig(BaseModel):
     # Config values may be secrets (store dsn, egress upstream proxy
     # authorization); never echo raw inputs inside validation errors.
@@ -2007,6 +2012,7 @@ class AppConfig(BaseModel):
     agent_sandbox: Optional["AgentSandboxRuntimeConfig"] = None
     ingress: Optional[IngressConfig] = None
     docker: DockerConfig = Field(default_factory=DockerConfig)
+    workspace: Optional[WorkspaceConfig] = None
     storage: StorageConfig = Field(default_factory=StorageConfig)
     store: StoreConfig = Field(
         default_factory=StoreConfig,

@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import type { Workspace, WorkspaceFile, WorkspaceRevision } from "./models/sandboxes.js";
 import { ConnectionConfig, type ConnectionConfigOptions } from "./config/connection.js";
 import { createDefaultAdapterFactory } from "./factory/defaultAdapterFactory.js";
 import type { AdapterFactory } from "./factory/adapterFactory.js";
@@ -124,6 +125,41 @@ export class SandboxManager {
       page: filter.page,
       pageSize: filter.pageSize,
     });
+  }
+
+  createWorkspace(file: WorkspaceFile): Promise<Workspace> {
+    if (!this.sandboxes.createWorkspace) throw new Error("Workspace operations unavailable");
+    return this.sandboxes.createWorkspace(file);
+  }
+
+  getWorkspace(workspaceId: string): Promise<Workspace> {
+    if (!this.sandboxes.getWorkspace) throw new Error("Workspace operations unavailable");
+    return this.sandboxes.getWorkspace(workspaceId);
+  }
+
+  readWorkspaceFile(workspaceId: string, path: string, revisionId?: string): Promise<WorkspaceFile> {
+    if (!this.sandboxes.readWorkspaceFile) throw new Error("Workspace operations unavailable");
+    return this.sandboxes.readWorkspaceFile(workspaceId, path, revisionId);
+  }
+
+  writeWorkspaceFile(workspaceId: string, baseRevisionId: string, file: WorkspaceFile): Promise<WorkspaceRevision> {
+    if (!this.sandboxes.writeWorkspaceFile) throw new Error("Workspace operations unavailable");
+    return this.sandboxes.writeWorkspaceFile(workspaceId, baseRevisionId, file);
+  }
+
+  pinWorkspaceRevision(workspaceId: string, revisionId?: string): Promise<WorkspaceRevision> {
+    if (!this.sandboxes.pinWorkspaceRevision) throw new Error("Workspace operations unavailable");
+    return this.sandboxes.pinWorkspaceRevision(workspaceId, revisionId);
+  }
+
+  forkWorkspace(workspaceId: string, revisionId: string): Promise<Workspace> {
+    if (!this.sandboxes.forkWorkspace) throw new Error("Workspace operations unavailable");
+    return this.sandboxes.forkWorkspace(workspaceId, revisionId);
+  }
+
+  finishWorkspace(sandboxId: string): Promise<WorkspaceRevision> {
+    if (!this.sandboxes.finishWorkspace) throw new Error("Workspace operations unavailable");
+    return this.sandboxes.finishWorkspace(sandboxId);
   }
 
   getSandboxInfo(sandboxId: SandboxId): Promise<SandboxInfo> {

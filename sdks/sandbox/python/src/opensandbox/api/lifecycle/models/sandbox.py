@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from ..models.sandbox_extensions import SandboxExtensions
     from ..models.sandbox_metadata import SandboxMetadata
     from ..models.sandbox_status import SandboxStatus
+    from ..models.workspace_attachment import WorkspaceAttachment
 
 
 T = TypeVar("T", bound="Sandbox")
@@ -50,6 +51,7 @@ class Sandbox:
             from the creation request. For snapshot-created sandboxes, this is restored
             from the snapshot.
         created_at (datetime.datetime): Sandbox creation timestamp
+        workspace_attachment (WorkspaceAttachment | Unset):
         image (ImageSpec | Unset): Container image specification for sandbox provisioning.
 
             Supports public registry images and private registry images with authentication.
@@ -79,6 +81,7 @@ class Sandbox:
     status: SandboxStatus
     entrypoint: list[str]
     created_at: datetime.datetime
+    workspace_attachment: WorkspaceAttachment | Unset = UNSET
     image: ImageSpec | Unset = UNSET
     snapshot_id: str | Unset = UNSET
     platform: PlatformSpec | Unset = UNSET
@@ -96,6 +99,10 @@ class Sandbox:
         entrypoint = self.entrypoint
 
         created_at = self.created_at.isoformat()
+
+        workspace_attachment: dict[str, Any] | Unset = UNSET
+        if not isinstance(self.workspace_attachment, Unset):
+            workspace_attachment = self.workspace_attachment.to_dict()
 
         image: dict[str, Any] | Unset = UNSET
         if not isinstance(self.image, Unset):
@@ -133,6 +140,8 @@ class Sandbox:
                 "createdAt": created_at,
             }
         )
+        if workspace_attachment is not UNSET:
+            field_dict["workspaceAttachment"] = workspace_attachment
         if image is not UNSET:
             field_dict["image"] = image
         if snapshot_id is not UNSET:
@@ -158,6 +167,7 @@ class Sandbox:
         from ..models.sandbox_extensions import SandboxExtensions
         from ..models.sandbox_metadata import SandboxMetadata
         from ..models.sandbox_status import SandboxStatus
+        from ..models.workspace_attachment import WorkspaceAttachment
 
         d = dict(src_dict)
         id = d.pop("id")
@@ -167,6 +177,13 @@ class Sandbox:
         entrypoint = cast(list[str], d.pop("entrypoint"))
 
         created_at = isoparse(d.pop("createdAt"))
+
+        _workspace_attachment = d.pop("workspaceAttachment", UNSET)
+        workspace_attachment: WorkspaceAttachment | Unset
+        if isinstance(_workspace_attachment, Unset):
+            workspace_attachment = UNSET
+        else:
+            workspace_attachment = WorkspaceAttachment.from_dict(_workspace_attachment)
 
         _image = d.pop("image", UNSET)
         image: ImageSpec | Unset
@@ -217,6 +234,7 @@ class Sandbox:
             status=status,
             entrypoint=entrypoint,
             created_at=created_at,
+            workspace_attachment=workspace_attachment,
             image=image,
             snapshot_id=snapshot_id,
             platform=platform,

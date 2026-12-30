@@ -26,6 +26,8 @@ from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, RootModel, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
+from opensandbox_server.services.workspaces.models import WorkspaceAttachment, WorkspaceMount
+
 from opensandbox_server.constants import (
     DNS_SUBDOMAIN_PATTERN,
     IDLE_TIMEOUT_MAX_SECONDS,
@@ -1157,6 +1159,9 @@ class CreateSandboxRequest(BaseModel):
     Request to create a new sandbox from either a container image or a snapshot.
     """
 
+    workspace: WorkspaceMount | None = None
+    _workspace_sandbox_id: str | None = PrivateAttr(default=None)
+
     # Internal routing hint: set by snapshot restore resolution to the backend
     # that produced the snapshot (e.g. "fsb"); never serialized on the wire.
     _resolved_snapshot_backend: Optional[str] = PrivateAttr(default=None)
@@ -1411,6 +1416,7 @@ class CreateSandboxResponse(BaseModel):
 
     Omits the image reference.
     """
+    workspace_attachment: WorkspaceAttachment | None = None
     id: str = Field(..., description="Unique sandbox identifier")
     status: SandboxStatus = Field(..., description="Current lifecycle status and detailed state information")
     metadata: Optional[Dict[str, str]] = Field(default=None, description="Custom metadata from creation request")
@@ -1457,6 +1463,7 @@ class Sandbox(BaseModel):
 
     This is the complete representation of the sandbox resource.
     """
+    workspace_attachment: WorkspaceAttachment | None = None
     id: str = Field(..., description="Unique sandbox identifier")
     image: Optional[ImageSpec] = Field(default=None, description="Container image specification used to provision this sandbox")
     snapshot_id: Optional[str] = Field(

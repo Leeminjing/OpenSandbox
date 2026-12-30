@@ -54,7 +54,11 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "opensandbox-server.serviceAccountName" . }}
-      {{- with .Values.server.nodeSelector }}
+      {{- $selector := deepCopy (.Values.server.nodeSelector | default dict) }}
+      {{- if .Values.workspaceNode }}
+      {{- $_ := set $selector "kubernetes.io/hostname" .Values.workspaceNode }}
+      {{- end }}
+      {{- with $selector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -125,6 +129,11 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
           volumeMounts:
+            {{- if .Values.workspaceNode }}
+            - name: workspace-storage
+              mountPath: /run/opensandbox-storage
+              readOnly: true
+            {{- end }}
             - name: config
               mountPath: /etc/opensandbox/config.toml
               subPath: config.toml
@@ -167,6 +176,12 @@ spec:
           resources:
             {{- toYaml .Values.server.resources | nindent 12 }}
       volumes:
+        {{- if .Values.workspaceNode }}
+        - name: workspace-storage
+          hostPath:
+            path: /run/opensandbox-storage
+            type: Directory
+        {{- end }}
         - name: config
           configMap:
             name: {{ include "opensandbox-server.fullname" . }}-config

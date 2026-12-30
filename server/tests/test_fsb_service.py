@@ -4499,3 +4499,35 @@ def test_fsb_standalone_service_shares_k8s_client_and_warms_sandbox_informer(
     finally:
         service.close()
         grpc_server.stop(None)
+
+
+def test_workspace_freeze_waits_for_published_checkpoint_and_fences_resume():
+    service = object.__new__(FastSandboxService)
+    service._resolve_namespace = Mock(return_value="ns")
+    service._k8s = SimpleNamespace(fastpath_checkpoint_timeout_seconds=10)
+    service._fastpath = Mock()
+    service._get_cr = Mock(return_value={"metadata": {"namespace": "ns", "uid": "uid"}})
+    service._cr_reader = Mock()
+    service._record_activity = Mock()
+
+    def observation(state, publish_state):
+        return pb2.GetSandboxResponse(
+            sandbox=pb2.SandboxInfo(
+                identity=pb2.SandboxIdentity(uid="uid"),
+                volumes=[pb2.SandboxVolume(claim_name="private")],
+                runtime=pb2.RuntimeInfo(state=state),
+                checkpoint=pb2.CheckpointInfo(checkpoint_id="K1", publish_state=publish_state),
+            )
+        )
+
+    service._fastpath.get_sandbox.side_effect = [
+        observation(pb2.RUNTIME_STATE_PUBLISHING, pb2.CHECKPOINT_PUBLISH_STATE_PUBLISHING),
+        observation(pb2.RUNTIME_STATE_PAUSED, pb2.CHECKPOINT_PUBLISH_STATE_PUBLISHED),
+    ]
+    assert service.freeze_workspace("fsb-ws-a", "private") == ("uid", "K1")
+    assert service._fastpath.get_sandbox.call_count == 2
+    with pytest.raises(HTTPException):
+        service.resume_sandbox("fsb-ws-a")
+    service._fastpath.resume_sandbox.return_value = pb2.ResumeSandboxResponse()
+    service.resume_workspace("fsb-ws-a", None, "K1", "uid")
+    assert service._fastpath.resume_sandbox.call_args.kwargs["expected_checkpoint_id"] == "K1"

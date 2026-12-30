@@ -92,7 +92,8 @@ type SandboxCreateOptions struct {
 	CredentialProxy *CredentialProxyConfig
 
 	// Volumes to mount.
-	Volumes []Volume
+	Volumes   []Volume
+	Workspace *WorkspaceMount
 
 	// ImageAuth provides registry credentials for private images.
 	ImageAuth *ImageAuth
@@ -229,6 +230,7 @@ func CreateSandbox(ctx context.Context, config ConnectionConfig, opts SandboxCre
 		NetworkPolicy:    opts.NetworkPolicy,
 		CredentialProxy:  opts.CredentialProxy,
 		Volumes:          opts.Volumes,
+		Workspace:        opts.Workspace,
 		Extensions:       opts.Extensions,
 		Platform:         opts.Platform,
 	}
@@ -254,6 +256,7 @@ func CreateSandbox(ctx context.Context, config ConnectionConfig, opts SandboxCre
 // creates remain compatible with legacy pools. Passing env requires that opt-in
 // extension on a runtime-init-capable pool.
 type SandboxFromTemplateOptions struct {
+	Workspace *WorkspaceMount
 	// TimeoutSeconds is the sandbox TTL. Required: the server rejects
 	// template-based creation without a timeout.
 	TimeoutSeconds int
@@ -315,6 +318,7 @@ func CreateSandboxFromTemplate(ctx context.Context, config ConnectionConfig, tem
 
 	req := CreateSandboxRequest{
 		TemplateID:    templateID,
+		Workspace:     opts.Workspace,
 		Timeout:       &opts.TimeoutSeconds,
 		Env:           opts.Env,
 		SecureAccess:  opts.SecureAccess,

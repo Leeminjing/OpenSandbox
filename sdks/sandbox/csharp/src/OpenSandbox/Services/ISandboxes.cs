@@ -243,3 +243,14 @@ internal static class ResumeSandboxExtensions
         return adapter.ResumeSandboxWithTimeoutAsync(sandboxId, timeoutSeconds.Value, cancellationToken);
     }
 }
+
+public interface IWorkspaces
+{
+    Task<Workspace> CreateWorkspaceAsync(WorkspaceFile file, CancellationToken cancellationToken = default);
+    Task<Workspace> GetWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default);
+    Task<WorkspaceFile> ReadWorkspaceFileAsync(string workspaceId, string path, string? revisionId = null, CancellationToken cancellationToken = default);
+    Task<WorkspaceRevision> WriteWorkspaceFileAsync(string workspaceId, string baseRevisionId, WorkspaceFile file, CancellationToken cancellationToken = default);
+    Task<WorkspaceRevision> PinWorkspaceRevisionAsync(string workspaceId, string? revisionId = null, CancellationToken cancellationToken = default);
+    Task<Workspace> ForkWorkspaceAsync(string workspaceId, string revisionId, CancellationToken cancellationToken = default);
+    Task<WorkspaceRevision> FinishWorkspaceAsync(string sandboxId, CancellationToken cancellationToken = default);
+}

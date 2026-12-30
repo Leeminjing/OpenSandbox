@@ -44,6 +44,7 @@ from opensandbox.models.templates import (
     TemplateFilter,
     TemplateInfo,
 )
+from opensandbox.models.workspaces import Workspace, WorkspaceRevision
 from opensandbox.services.diagnostics import Diagnostics
 from opensandbox.services.sandbox import Sandboxes
 
@@ -258,6 +259,39 @@ class SandboxManager:
         return await self._sandbox_service.renew_sandbox_expiration(
             sandbox_id, new_expiration
         )
+
+    async def create_workspace(self, path: str, content: bytes) -> Workspace:
+        return await self._sandbox_service.create_workspace(path, content)
+
+    async def get_workspace(self, workspace_id: str) -> Workspace:
+        return await self._sandbox_service.get_workspace(workspace_id)
+
+    async def read_workspace_file(
+        self, workspace_id: str, path: str, revision_id: str | None = None
+    ) -> bytes:
+        return await self._sandbox_service.read_workspace_file(
+            workspace_id, path, revision_id
+        )
+
+    async def write_workspace_file(
+        self, workspace_id: str, base_revision_id: str, path: str, content: bytes
+    ) -> WorkspaceRevision:
+        return await self._sandbox_service.write_workspace_file(
+            workspace_id, base_revision_id, path, content
+        )
+
+    async def pin_workspace_revision(
+        self, workspace_id: str, revision_id: str | None = None
+    ) -> WorkspaceRevision:
+        return await self._sandbox_service.pin_workspace_revision(
+            workspace_id, revision_id
+        )
+
+    async def fork_workspace(self, workspace_id: str, revision_id: str) -> Workspace:
+        return await self._sandbox_service.fork_workspace(workspace_id, revision_id)
+
+    async def finish_workspace(self, sandbox_id: str) -> WorkspaceRevision:
+        return await self._sandbox_service.finish_workspace(sandbox_id)
 
     async def pause_sandbox(self, sandbox_id: str) -> None:
         """

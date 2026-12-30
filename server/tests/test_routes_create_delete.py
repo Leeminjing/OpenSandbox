@@ -137,6 +137,7 @@ def test_create_sandbox_manual_cleanup_omits_none_fields(
             )
 
     monkeypatch.setattr(lifecycle, "sandbox_service", StubService())
+    sample_sandbox_request = sample_sandbox_request.copy()
     sample_sandbox_request.pop("timeout", None)
 
     response = client.post(
@@ -936,3 +937,25 @@ def test_docker_create_sandbox_mid_flight_disconnect_rolls_back_without_loop_err
     errors = asyncio.run(run())
     assert len(deleted) == 1
     assert errors == []
+
+
+@pytest.mark.parametrize("suffix", ["", "-pvc"])
+def test_create_cannot_reuse_private_workspace_claim(
+    client, auth_headers, sample_sandbox_request, suffix
+):
+    response = client.post(
+        "/v1/sandboxes",
+        headers=auth_headers,
+        json={
+            **sample_sandbox_request,
+            "volumes": [
+                {
+                    "name": "private",
+                    "mountPath": "/workspace",
+                    "pvc": {"claimName": "osb-ws-" + "a" * 32 + suffix},
+                }
+            ],
+        },
+    )
+    assert response.status_code == 400
+    assert "Workspace claims are private" in response.text
